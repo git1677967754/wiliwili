@@ -200,7 +200,4 @@ jobs:
           body: This release is built by GitHub Actions (Windows x86_64 exe + Linux x86_64 flatpak).
           token: ${{ secrets.GITHUB_TOKEN }}
           allowUpdates: true
-          artifacts: >
-            ${{ needs.version.outputs.DIST_EXE }}.exe
-            ${{ needs.version.outputs.DIST_EXE }}.zip
-            ${{ needs.version.outputs.DIST_FLATPAK }}/${{ needs.version.outputs.DIST_FLATPAK }}.flatpak
+          artifacts: "${{ needs.version.outputs.DIST_EXE }}.exe,${{ needs.version.outputs.DIST_EXE }}.zip,${{ needs.version.outputs.DIST_FLATPAK }}/${{ needs.version.outputs.DIST_FLATPAK }}.flatpak"
