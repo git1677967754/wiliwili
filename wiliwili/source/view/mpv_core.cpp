@@ -8,8 +8,17 @@
 #include <pystring.h>
 #include <borealis/core/thread.hpp>
 #include <borealis/core/application.hpp>
+#include <borealis/core/i18n.hpp>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 #include "utils/config_helper.hpp"
+#include "utils/shader_helper.hpp"
 #include "utils/number_helper.hpp"
 #include "utils/crash_helper.hpp"
 #include "view/mpv_core.hpp"
@@ -355,8 +364,13 @@ void MPVCore::init() {
 
     // hardware decoding
     if (HARDWARE_DEC) {
-        mpvSetOptionString(mpv, "hwdec", PLAYER_HWDEC_METHOD.c_str());
-        brls::Logger::info("MPV hardware decode: {}", PLAYER_HWDEC_METHOD);
+        bool needCopy = MPVCore::VIDEO_MIRROR;
+#ifdef BOREALIS_USE_D3D11
+        needCopy = needCopy || MPVCore::SUPER_RESOLUTION || !currentShader.empty();
+#endif
+        std::string hwdec = needCopy ? "auto-copy" : PLAYER_HWDEC_METHOD;
+        mpvSetOptionString(mpv, "hwdec", hwdec.c_str());
+        brls::Logger::info("MPV hardware decode: {}", hwdec);
     } else {
         mpvSetOptionString(mpv, "hwdec", "no");
     }
@@ -532,6 +546,13 @@ void MPVCore::init() {
     brls::Application::getExitEvent()->subscribe([]() { disableDimming(false); });
 
     this->initializeVideo();
+
+    if (MPVCore::SUPER_RESOLUTION) {
+        this->applySuperResolution();
+    }
+    if (MPVCore::INTERPOLATION) {
+        this->applyInterpolation();
+    }
 }
 
 #ifdef MPV_BUNDLE_DLL
@@ -559,6 +580,19 @@ void MPVCore::clean() {
         mpvTerminateDestroy(this->mpv);
         this->mpv = nullptr;
     }
+#ifdef BOREALIS_USE_D3D11
+    // mpv 销毁时会对共享的 device context 调用 ClearState()，清空 render target 与 viewport。
+    // 重新绑定 render target，并恢复 viewport（否则要等窗口 resize 才恢复）。
+    D3D11_CONTEXT->beginFrame();
+    ID3D11DeviceContext *ctx = nullptr;
+    D3D11_CONTEXT->getDevice()->GetImmediateContext(&ctx);
+    if (ctx) {
+        D3D11_VIEWPORT vp = {0, 0, (float)brls::Application::windowWidth,
+                             (float)brls::Application::windowHeight, 0, 1};
+        ctx->RSSetViewports(1, &vp);
+        ctx->Release();
+    }
+#endif
 }
 
 void MPVCore::restart() {
@@ -1247,16 +1281,30 @@ void MPVCore::setMirror(bool value) {
     MPVCore::VIDEO_MIRROR = value;
 #ifndef BOREALIS_USE_GXM
     command_async("set", "vf", value ? "hflip" : "");
-    setHwdecCopyMode(value);
+    updateHwdecMode();
 #endif
+}
+
+void MPVCore::updateHwdecMode() {
+    if (!mpv || !MPVCore::HARDWARE_DEC) return;
+    bool needCopy = MPVCore::VIDEO_MIRROR;
+#ifdef BOREALIS_USE_D3D11
+    needCopy = needCopy || MPVCore::SUPER_RESOLUTION || !currentShader.empty();
+#endif
+    std::string hwdec = needCopy ? "auto-copy" : MPVCore::PLAYER_HWDEC_METHOD;
+    command_async("set", "hwdec", hwdec);
+    brls::Logger::info("MPV hardware decode: {}", hwdec);
 }
 
 void MPVCore::setHwdecCopyMode(bool value) {
     // 如果正在使用硬解，那么将硬解更新为 auto-copy，避免直接硬解因为不经过 cpu 处理导致镜像翻转、滤镜无效
     if (MPVCore::HARDWARE_DEC) {
-        std::string hwdec = value ? "auto-copy" : MPVCore::PLAYER_HWDEC_METHOD;
-        command_async("set", "hwdec", hwdec);
-        brls::Logger::info("MPV hardware decode: {}", hwdec);
+        if (value) {
+            command_async("set", "hwdec", "auto-copy");
+            brls::Logger::info("MPV hardware decode: auto-copy");
+        } else {
+            updateHwdecMode();
+        }
     }
 }
 
@@ -1364,13 +1412,15 @@ void MPVCore::setShader(const std::string &profile, const std::string &shaders,
     currentShader        = shaders;
     currentSetting       = settings;
 
-    // 设置着色器
-    if (!shaders.empty()) command_async("no-osd", "change-list", "glsl-shaders", "set", shaders);
+    // 设置着色器（与超分辨率着色器合并）
+    applyShaders();
 
     // 设置mpv配置
     for (auto &setting : settings) {
         _command_async(setting);
     }
+
+    updateHwdecMode();
 
     // 显示通知
     if (reset) brls::Application::notify(profile);
@@ -1386,14 +1436,202 @@ void MPVCore::clearShader(bool showHint) {
     currentShaderProfile.clear();
     currentSetting.clear();
 
-    // 清空着色器
-    command_async("no-osd", "change-list", "glsl-shaders", "clr", "");
+    // 清空自定义着色器（若开启超分辨率则保留超分辨率着色器）
+    applyShaders();
+    updateHwdecMode();
 
     // 重置mpv配置
     if (reset) MPVCore::instance().restart();
 
     // 显示通知
     if (showHint) brls::Application::notify("Clear profile");
+}
+
+void MPVCore::applyShaders() {
+    if (!mpv) return;
+    std::vector<std::string> shaderLists;
+    if (MPVCore::SUPER_RESOLUTION) {
+        shaderLists.push_back(ShaderHelper::getBuiltinSuperResolutionShaders(MPVCore::SUPER_RESOLUTION_MODE));
+    }
+    if (!currentShader.empty()) {
+        shaderLists.push_back(currentShader);
+    }
+    std::string combined = ShaderHelper::joinShaders(shaderLists);
+    if (combined.empty()) {
+        command_async("no-osd", "change-list", "glsl-shaders", "clr", "");
+    } else {
+        command_async("no-osd", "change-list", "glsl-shaders", "set", combined);
+    }
+}
+
+double MPVCore::getDisplayRefreshRate() const {
+    double refreshRate = 60.0;
+#if defined(_WIN32)
+    DEVMODEW dm{};
+    dm.dmSize = sizeof(dm);
+    if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &dm) && dm.dmDisplayFrequency > 1) {
+        refreshRate = static_cast<double>(dm.dmDisplayFrequency);
+    }
+#elif defined(BOREALIS_USE_OPENGL) && !defined(__PSV__) && !defined(PS4)
+#ifdef __SDL2__
+    SDL_DisplayMode dm{};
+    if (SDL_GetCurrentDisplayMode(0, &dm) == 0 && dm.refresh_rate > 0) {
+        refreshRate = static_cast<double>(dm.refresh_rate);
+    }
+#else
+    int count             = 0;
+    GLFWmonitor **monitors = glfwGetMonitors(&count);
+    GLFWmonitor *monitor  = nullptr;
+    int idx               = brls::Application::getPlatform()->getVideoContext()->getCurrentMonitorIndex();
+    if (monitors && idx >= 0 && idx < count) {
+        monitor = monitors[idx];
+    } else {
+        monitor = glfwGetPrimaryMonitor();
+    }
+    if (monitor) {
+        const GLFWvidmode *mode = glfwGetVideoMode(monitor);
+        if (mode && mode->refreshRate > 0) {
+            refreshRate = static_cast<double>(mode->refreshRate);
+        }
+    }
+#endif
+#endif
+
+    int limitedFps   = ProgramConfig::instance().getSettingItem(SettingItem::LIMITED_FPS, 0);
+    int swapInterval = ProgramConfig::instance().getSettingItem(SettingItem::SWAP_INTERVAL, 1);
+    if (limitedFps > 0) {
+        refreshRate = static_cast<double>(limitedFps);
+    } else if (swapInterval > 1) {
+        refreshRate = refreshRate / static_cast<double>(swapInterval);
+    }
+
+    if (refreshRate < 24.0 || refreshRate > 480.0) {
+        refreshRate = 60.0;
+    }
+    return refreshRate;
+}
+
+void MPVCore::applySuperResolution() {
+#if defined(MPV_SW_RENDER) || defined(BOREALIS_USE_GXM) || defined(BOREALIS_USE_DEKO3D) || defined(PS4)
+    return;
+#else
+    if (!mpv) return;
+    applyShaders();
+    if (MPVCore::SUPER_RESOLUTION) {
+        brls::Logger::info("MPV super resolution ON: mode={}", MPVCore::SUPER_RESOLUTION_MODE);
+        command_async("set", "scale", "ewa_lanczossharp");
+        command_async("set", "cscale", "spline36");
+        command_async("set", "dscale", "mitchell");
+        command_async("set", "dither", "fruit");
+        command_async("set", "correct-downscaling", "yes");
+        command_async("set", "linear-downscaling", "yes");
+        command_async("set", "sigmoid-upscaling", "yes");
+    } else {
+        brls::Logger::info("MPV super resolution OFF (normal mode)");
+        if (MPVCore::LOW_QUALITY) {
+            command_async("set", "scale", "bilinear");
+            command_async("set", "cscale", "bilinear");
+            command_async("set", "dscale", "bilinear");
+            command_async("set", "dither", "no");
+            command_async("set", "correct-downscaling", "no");
+            command_async("set", "linear-downscaling", "no");
+            command_async("set", "sigmoid-upscaling", "no");
+        } else {
+            command_async("set", "scale", "lanczos");
+            command_async("set", "cscale", "bilinear");
+            command_async("set", "dscale", "hermite");
+            command_async("set", "dither", "fruit");
+            command_async("set", "correct-downscaling", "yes");
+            command_async("set", "linear-downscaling", "yes");
+            command_async("set", "sigmoid-upscaling", "yes");
+        }
+        for (auto &setting : currentSetting) {
+            _command_async(setting);
+        }
+    }
+    updateHwdecMode();
+#endif
+}
+
+void MPVCore::applyInterpolation() {
+#if defined(MPV_SW_RENDER) || defined(BOREALIS_USE_GXM) || defined(BOREALIS_USE_DEKO3D) || defined(PS4)
+    return;
+#else
+    if (!mpv) return;
+    if (MPVCore::INTERPOLATION) {
+        double targetFps   = getDisplayRefreshRate();
+        std::string tscale = MPVCore::INTERPOLATION_MODE;
+        if (tscale != "mitchell" && tscale != "oversample" && tscale != "bicubic") {
+            tscale = "mitchell";
+        }
+        brls::Logger::info("MPV interpolation ON: tscale={}, display-fps-override={}", tscale, targetFps);
+        command_async("set", "display-fps-override", targetFps);
+        command_async("set", "video-sync", "display-resample");
+        command_async("set", "tscale", tscale);
+        command_async("set", "tscale-clamp", "1.0");
+        command_async("set", "interpolation-preserve", "yes");
+        command_async("set", "video-timing-offset", "0.05");
+        command_async("set", "interpolation", "yes");
+    } else {
+        brls::Logger::info("MPV interpolation OFF (normal mode)");
+        command_async("set", "interpolation", "no");
+        command_async("set", "video-sync", "audio");
+        command_async("set", "display-fps-override", 0);
+        command_async("set", "video-timing-offset", "0");
+    }
+#endif
+}
+
+void MPVCore::setSuperResolution(bool value, bool showHint) {
+    MPVCore::SUPER_RESOLUTION = value;
+    applySuperResolution();
+    if (showHint) {
+        using namespace brls::literals;
+        if (value) {
+            brls::Application::notify(
+                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/sr_on"_i18n), MPVCore::SUPER_RESOLUTION_MODE));
+        } else {
+            brls::Application::notify("wiliwili/player/setting/enhance/sr_off"_i18n);
+        }
+    }
+}
+
+void MPVCore::setSuperResolutionMode(const std::string &mode, bool showHint) {
+    MPVCore::SUPER_RESOLUTION_MODE = mode;
+    if (MPVCore::SUPER_RESOLUTION) {
+        applySuperResolution();
+        if (showHint) {
+            using namespace brls::literals;
+            brls::Application::notify(
+                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/sr_on"_i18n), MPVCore::SUPER_RESOLUTION_MODE));
+        }
+    }
+}
+
+void MPVCore::setInterpolation(bool value, bool showHint) {
+    MPVCore::INTERPOLATION = value;
+    applyInterpolation();
+    if (showHint) {
+        using namespace brls::literals;
+        if (value) {
+            brls::Application::notify(
+                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/interp_on"_i18n), MPVCore::INTERPOLATION_MODE));
+        } else {
+            brls::Application::notify("wiliwili/player/setting/enhance/interp_off"_i18n);
+        }
+    }
+}
+
+void MPVCore::setInterpolationMode(const std::string &mode, bool showHint) {
+    MPVCore::INTERPOLATION_MODE = mode;
+    if (MPVCore::INTERPOLATION) {
+        applyInterpolation();
+        if (showHint) {
+            using namespace brls::literals;
+            brls::Application::notify(
+                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/interp_on"_i18n), MPVCore::INTERPOLATION_MODE));
+        }
+    }
 }
 
 void MPVCore::showOsdText(const std::string &value, int d) { command_async("show-text", value, d); }

@@ -183,6 +183,36 @@
                 textColor="@theme/font/grey"
                 fontSize="12"/>
     </brls:Box>
+    <brls:Box
+            axis="row"
+            height="16"
+            marginLeft="16">
+        <brls:Label
+                textColor="#FFFFFF"
+                fontSize="12"
+                shrink="0"
+                marginRight="4"
+                text="Super Resolution:"/>
+        <brls:Label
+                id="profile/video/sr"
+                textColor="@theme/font/grey"
+                fontSize="12"/>
+    </brls:Box>
+    <brls:Box
+            axis="row"
+            height="16"
+            marginLeft="16">
+        <brls:Label
+                textColor="#FFFFFF"
+                fontSize="12"
+                shrink="0"
+                marginRight="4"
+                text="Interpolation:"/>
+        <brls:Label
+                id="profile/video/interp"
+                textColor="@theme/font/grey"
+                fontSize="12"/>
+    </brls:Box>
 
     <!--    Audio-->
     <brls:Label

@@ -45,6 +45,18 @@ void VideoProfile::update() {
     labelVideoDrop->setText(fmt::format("{} (decoder) {} (output)", mpvCore->getInt("decoder-frame-drop-count"),
                                         mpvCore->getInt("frame-drop-count")));
     labelVideoSync->setText(fmt::format("{:.5f}", mpvCore->getDouble("avsync")));
+    if (MPVCore::SUPER_RESOLUTION) {
+        labelVideoSR->setText(fmt::format("{} ({})", MPVCore::SUPER_RESOLUTION_MODE, mpvCore->getString("scale")));
+    } else {
+        labelVideoSR->setText("Off");
+    }
+    if (MPVCore::INTERPOLATION) {
+        double dispFps = mpvCore->getDouble("display-fps");
+        if (dispFps <= 0) dispFps = mpvCore->getDouble("display-fps-override");
+        labelVideoInterp->setText(fmt::format("{} ({:.1f}Hz)", mpvCore->getString("tscale"), dispFps));
+    } else {
+        labelVideoInterp->setText("Off");
+    }
 
     // audio
     labelAudioCodec->setText(mpvCore->getString("audio-codec"));

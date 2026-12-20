@@ -29,6 +29,7 @@ PlayerSetting::PlayerSetting() {
     brls::Logger::debug("Fragment PlayerSetting: create");
 
     setupCustomShaders();
+    setupVideoEnhancement();
     setupCommonSetting();
     setupSubtitle();
 
@@ -101,17 +102,73 @@ void PlayerSetting::setupCustomShaders() {
                 ShaderHelper::instance().clearShader();
             }
 
-#ifdef BOREALIS_USE_D3D11
-            // D3D11 下硬解需要开启 copy 模式，才能正常使用着色器
-            MPVCore::instance().setHwdecCopyMode(value);
-#endif
-
             GA("player_setting", {{"shader", cell->title->getFullText()}});
             return true;
         });
 
         shaderBox->addView(cell);
     }
+}
+
+void PlayerSetting::setupVideoEnhancement() {
+#if defined(MPV_SW_RENDER) || defined(BOREALIS_USE_GXM) || defined(BOREALIS_USE_DEKO3D) || defined(PS4)
+    enhanceHeader->setVisibility(brls::Visibility::GONE);
+    enhanceBox->setVisibility(brls::Visibility::GONE);
+    return;
+#else
+    auto& conf = ProgramConfig::instance();
+
+    bool srOn = conf.getBoolOption(SettingItem::PLAYER_SUPER_RESOLUTION);
+    btnSuperResolution->init("wiliwili/player/setting/enhance/super_resolution"_i18n, srOn, [this](bool value) {
+        ProgramConfig::instance().setSettingItem(SettingItem::PLAYER_SUPER_RESOLUTION, value);
+        btnSuperResolutionMode->setVisibility(value ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+        MPVCore::instance().setSuperResolution(value, true);
+        GA("player_setting", {{"super_resolution", value ? "true" : "false"}});
+    });
+
+    auto srOption = conf.getOptionData(SettingItem::PLAYER_SUPER_RESOLUTION_MODE);
+    btnSuperResolutionMode->setVisibility(srOn ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    btnSuperResolutionMode->init(
+        "wiliwili/player/setting/enhance/super_resolution_mode"_i18n,
+        {"wiliwili/player/setting/enhance/sr_fsr"_i18n,
+         "wiliwili/player/setting/enhance/sr_fsrcnnx"_i18n,
+         "wiliwili/player/setting/enhance/sr_anime4k"_i18n},
+        conf.getStringOptionIndex(SettingItem::PLAYER_SUPER_RESOLUTION_MODE), [srOption](int data) {
+            if (data < 0 || static_cast<size_t>(data) >= srOption.optionList.size()) return;
+            const auto& mode = srOption.optionList[data];
+            ProgramConfig::instance().setSettingItem(SettingItem::PLAYER_SUPER_RESOLUTION_MODE, mode);
+            MPVCore::instance().setSuperResolutionMode(mode, true);
+            GA("player_setting", {{"super_resolution_mode", mode}});
+        });
+
+    bool interpOn = conf.getBoolOption(SettingItem::PLAYER_INTERPOLATION);
+    btnInterpolation->init("wiliwili/player/setting/enhance/interpolation"_i18n, interpOn, [this](bool value) {
+        ProgramConfig::instance().setSettingItem(SettingItem::PLAYER_INTERPOLATION, value);
+        btnInterpolationMode->setVisibility(value ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+        MPVCore::instance().setInterpolation(value, true);
+        GA("player_setting", {{"interpolation", value ? "true" : "false"}});
+    });
+
+    auto interpOption = conf.getOptionData(SettingItem::PLAYER_INTERPOLATION_MODE);
+    btnInterpolationMode->setVisibility(interpOn ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    btnInterpolationMode->init(
+        "wiliwili/player/setting/enhance/interpolation_mode"_i18n,
+        {"wiliwili/player/setting/enhance/interp_mitchell"_i18n,
+         "wiliwili/player/setting/enhance/interp_oversample"_i18n,
+         "wiliwili/player/setting/enhance/interp_bicubic"_i18n},
+        conf.getStringOptionIndex(SettingItem::PLAYER_INTERPOLATION_MODE), [interpOption](int data) {
+            if (data < 0 || static_cast<size_t>(data) >= interpOption.optionList.size()) return;
+            const auto& mode = interpOption.optionList[data];
+            ProgramConfig::instance().setSettingItem(SettingItem::PLAYER_INTERPOLATION_MODE, mode);
+            MPVCore::instance().setInterpolationMode(mode, true);
+            GA("player_setting", {{"interpolation_mode", mode}});
+        });
+
+    registerHideBackground(btnSuperResolution);
+    registerHideBackground(btnSuperResolutionMode);
+    registerHideBackground(btnInterpolation);
+    registerHideBackground(btnInterpolationMode);
+#endif
 }
 
 void PlayerSetting::setupCommonSetting() {

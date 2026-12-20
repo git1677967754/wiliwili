@@ -37,6 +37,8 @@ public:
 
     void setupCustomShaders();
 
+    void setupVideoEnhancement();
+
     void setupCommonSetting();
 
     void setupSubtitle();
@@ -64,6 +66,14 @@ private:
     BRLS_BIND(brls::Header, subtitleHeader, "setting/video/subtitle/header");
     BRLS_BIND(brls::BooleanCell, btnSubtitle, "setting/video/subtitle");
     BRLS_BIND(brls::Box, subtitleBox, "setting/video/subtitle/box");
+
+    // video enhancement setting
+    BRLS_BIND(brls::Header, enhanceHeader, "setting/enhance/header");
+    BRLS_BIND(brls::Box, enhanceBox, "setting/enhance/box");
+    BRLS_BIND(brls::BooleanCell, btnSuperResolution, "setting/video/super_resolution");
+    BRLS_BIND(BiliSelectorCell, btnSuperResolutionMode, "setting/video/super_resolution_mode");
+    BRLS_BIND(brls::BooleanCell, btnInterpolation, "setting/video/interpolation");
+    BRLS_BIND(BiliSelectorCell, btnInterpolationMode, "setting/video/interpolation_mode");
 
     // shader setting
     BRLS_BIND(brls::Header, shaderHeader, "setting/shaders/header");

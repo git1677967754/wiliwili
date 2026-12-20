@@ -55,6 +55,10 @@ private:
     BRLS_BIND(brls::BooleanCell, btnOpencc, "setting/opencc");
     BRLS_BIND(brls::BooleanCell, btnQuality, "setting/video/quality");
     BRLS_BIND(brls::BooleanCell, btnHWDEC, "setting/video/hwdec");
+    BRLS_BIND(brls::BooleanCell, btnSuperResolution, "setting/video/super_resolution");
+    BRLS_BIND(BiliSelectorCell, selectorSuperResolutionMode, "setting/video/super_resolution_mode");
+    BRLS_BIND(brls::BooleanCell, btnInterpolation, "setting/video/interpolation");
+    BRLS_BIND(BiliSelectorCell, selectorInterpolationMode, "setting/video/interpolation_mode");
     BRLS_BIND(brls::BooleanCell, btnAutoPlay, "setting/video/auto_play");
     BRLS_BIND(brls::BooleanCell, btnAutoFullscreen, "setting/video/auto_fullscreen");
     BRLS_BIND(BiliSelectorCell, selectorInmemory, "setting/video/inmemory");

@@ -413,6 +413,23 @@
       },
       "shader": {
         "header": "著色器"
+      },
+      "enhance": {
+        "header": "畫質增強",
+        "super_resolution": "超解析度",
+        "super_resolution_mode": "超解析度模式",
+        "sr_fsr": "AMD FSR (通用快速)",
+        "sr_fsrcnnx": "FSRCNNX (高清神經網路)",
+        "sr_anime4k": "Anime4K (動漫增強)",
+        "interpolation": "影片插幀",
+        "interpolation_mode": "插幀模式",
+        "interp_mitchell": "均衡流暢 (Mitchell)",
+        "interp_oversample": "清晰防抖 (Oversample)",
+        "interp_bicubic": "柔和插幀 (Bicubic)",
+        "sr_on": "超解析度已開啟 ({})",
+        "sr_off": "超解析度已關閉",
+        "interp_on": "影片插幀已開啟 ({})",
+        "interp_off": "影片插幀已關閉"
       }
     },
     "cast": {

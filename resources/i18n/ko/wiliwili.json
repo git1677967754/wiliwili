@@ -413,6 +413,23 @@
       },
       "shader": {
         "header": "셰이더"
+      },
+      "enhance": {
+        "header": "화질 향상",
+        "super_resolution": "초해상도",
+        "super_resolution_mode": "초해상도 모드",
+        "sr_fsr": "AMD FSR (일반/고속)",
+        "sr_fsrcnnx": "FSRCNNX (신경망)",
+        "sr_anime4k": "Anime4K (애니메이션)",
+        "interpolation": "프레임 보간",
+        "interpolation_mode": "보간 모드",
+        "interp_mitchell": "균형 (Mitchell)",
+        "interp_oversample": "선명 (Oversample)",
+        "interp_bicubic": "부드러움 (Bicubic)",
+        "sr_on": "초해상도 켜짐 ({})",
+        "sr_off": "초해상도 꺼짐",
+        "interp_on": "프레임 보간 켜짐 ({})",
+        "interp_off": "프레임 보간 꺼짐"
       }
     },
     "cast": {

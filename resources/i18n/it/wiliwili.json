@@ -413,6 +413,23 @@
       },
       "shader": {
         "header": "Shader"
+      },
+      "enhance": {
+        "header": "Miglioramento video",
+        "super_resolution": "Super Risoluzione",
+        "super_resolution_mode": "Modalità Super Risoluzione",
+        "sr_fsr": "AMD FSR (Generale / Veloce)",
+        "sr_fsrcnnx": "FSRCNNX (Rete Neurale)",
+        "sr_anime4k": "Anime4K (Anime)",
+        "interpolation": "Interpolazione fotogrammi",
+        "interpolation_mode": "Modalità interpolazione",
+        "interp_mitchell": "Bilanciato (Mitchell)",
+        "interp_oversample": "Nitido (Oversample)",
+        "interp_bicubic": "Morbido (Bicubic)",
+        "sr_on": "Super Risoluzione ATTIVA ({})",
+        "sr_off": "Super Risoluzione DISATTIVATA",
+        "interp_on": "Interpolazione ATTIVA ({})",
+        "interp_off": "Interpolazione DISATTIVATA"
       }
     },
     "cast": {

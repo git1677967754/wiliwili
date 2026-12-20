@@ -192,6 +192,10 @@ public:
 
     void save();
 
+    static std::string getBuiltinSuperResolutionShaders(const std::string& mode);
+
+    static std::string joinShaders(const std::vector<std::string>& lists);
+
 private:
     ShaderPack pack;
 };

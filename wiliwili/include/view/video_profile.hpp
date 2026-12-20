@@ -41,6 +41,8 @@ public:
     BRLS_BIND(brls::Label, labelVideoBitrate, "profile/video/bitrate");
     BRLS_BIND(brls::Label, labelVideoDrop, "profile/video/drop");
     BRLS_BIND(brls::Label, labelVideoSync, "profile/video/avsync");
+    BRLS_BIND(brls::Label, labelVideoSR, "profile/video/sr");
+    BRLS_BIND(brls::Label, labelVideoInterp, "profile/video/interp");
 
     BRLS_BIND(brls::Label, labelAudioChannel, "profile/audio/channel");
     BRLS_BIND(brls::Label, labelAudioCodec, "profile/audio/codec");

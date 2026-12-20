@@ -101,6 +101,23 @@ const std::string_view OPENSOURCE =
     "Copyright (c) 2004-2013 Sergey Lyubka\n"
     "Copyright (c) 2013-2023 Cesanta Software Limited\n\n"
     "Licensed under GPL-2.0 or GPL without warranty\n\n\n"
+    "--------------------------------\n"
+    "AMD FidelityFX Super Resolution 1.0 (mpv GLSL port)\n"
+    "--------------------------------\n"
+    "Copyright (c) 2021 Advanced Micro Devices, Inc.\n\n"
+    "Licensed under MIT license\n\n\n"
+    "--------------------------------\n"
+    "FSRCNNX\n"
+    "--------------------------------\n"
+    "https://github.com/igv/FSRCNN-TensorFlow\n\n"
+    "Copyright (C) 2017-2021 igv\n\n"
+    "Licensed under LGPLv3.0 or later\n\n\n"
+    "--------------------------------\n"
+    "Anime4K\n"
+    "--------------------------------\n"
+    "https://github.com/bloc97/Anime4K\n\n"
+    "Copyright (c) 2019-2021 bloc97\n\n"
+    "Licensed under MIT license\n\n\n"
 #ifdef USE_WEBP
     "--------------------------------\n"
     "libwebp\n"
@@ -354,6 +371,9 @@ void SettingActivity::onContentAvailable() {
                               ProgramConfig::instance().setSettingItem(SettingItem::SWAP_INTERVAL, 0);
                               brls::Application::setLimitedFPS(fps);
                               brls::Application::setSwapInterval(0);
+                          }
+                          if (MPVCore::INTERPOLATION) {
+                              MPVCore::instance().applyInterpolation();
                           }
                           return true;
                       });
@@ -712,6 +732,57 @@ void SettingActivity::onContentAvailable() {
                          MPVCore::LOW_QUALITY = value;
                          MPVCore::instance().restart();
                      });
+
+#if defined(MPV_SW_RENDER) || defined(BOREALIS_USE_GXM) || defined(BOREALIS_USE_DEKO3D) || defined(PS4)
+    btnSuperResolution->setVisibility(brls::Visibility::GONE);
+    selectorSuperResolutionMode->setVisibility(brls::Visibility::GONE);
+    btnInterpolation->setVisibility(brls::Visibility::GONE);
+    selectorInterpolationMode->setVisibility(brls::Visibility::GONE);
+#else
+    /// Super Resolution
+    bool srOn = conf.getBoolOption(SettingItem::PLAYER_SUPER_RESOLUTION);
+    btnSuperResolution->init("wiliwili/player/setting/enhance/super_resolution"_i18n, srOn, [this](bool value) {
+        ProgramConfig::instance().setSettingItem(SettingItem::PLAYER_SUPER_RESOLUTION, value);
+        selectorSuperResolutionMode->setVisibility(value ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+        MPVCore::instance().setSuperResolution(value, true);
+    });
+
+    auto srOption = conf.getOptionData(SettingItem::PLAYER_SUPER_RESOLUTION_MODE);
+    selectorSuperResolutionMode->setVisibility(srOn ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    selectorSuperResolutionMode->init(
+        "wiliwili/player/setting/enhance/super_resolution_mode"_i18n,
+        {"wiliwili/player/setting/enhance/sr_fsr"_i18n,
+         "wiliwili/player/setting/enhance/sr_fsrcnnx"_i18n,
+         "wiliwili/player/setting/enhance/sr_anime4k"_i18n},
+        conf.getStringOptionIndex(SettingItem::PLAYER_SUPER_RESOLUTION_MODE), [srOption](int data) {
+            if (data < 0 || static_cast<size_t>(data) >= srOption.optionList.size()) return;
+            const auto& mode = srOption.optionList[data];
+            ProgramConfig::instance().setSettingItem(SettingItem::PLAYER_SUPER_RESOLUTION_MODE, mode);
+            MPVCore::instance().setSuperResolutionMode(mode, true);
+        });
+
+    /// Frame Interpolation
+    bool interpOn = conf.getBoolOption(SettingItem::PLAYER_INTERPOLATION);
+    btnInterpolation->init("wiliwili/player/setting/enhance/interpolation"_i18n, interpOn, [this](bool value) {
+        ProgramConfig::instance().setSettingItem(SettingItem::PLAYER_INTERPOLATION, value);
+        selectorInterpolationMode->setVisibility(value ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+        MPVCore::instance().setInterpolation(value, true);
+    });
+
+    auto interpOption = conf.getOptionData(SettingItem::PLAYER_INTERPOLATION_MODE);
+    selectorInterpolationMode->setVisibility(interpOn ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    selectorInterpolationMode->init(
+        "wiliwili/player/setting/enhance/interpolation_mode"_i18n,
+        {"wiliwili/player/setting/enhance/interp_mitchell"_i18n,
+         "wiliwili/player/setting/enhance/interp_oversample"_i18n,
+         "wiliwili/player/setting/enhance/interp_bicubic"_i18n},
+        conf.getStringOptionIndex(SettingItem::PLAYER_INTERPOLATION_MODE), [interpOption](int data) {
+            if (data < 0 || static_cast<size_t>(data) >= interpOption.optionList.size()) return;
+            const auto& mode = interpOption.optionList[data];
+            ProgramConfig::instance().setSettingItem(SettingItem::PLAYER_INTERPOLATION_MODE, mode);
+            MPVCore::instance().setInterpolationMode(mode, true);
+        });
+#endif
 
     // 添加直播侧边栏弹幕数量设置
     auto& sidebarConf = ProgramConfig::instance();

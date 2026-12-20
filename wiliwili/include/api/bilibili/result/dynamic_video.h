@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <cstdlib>
+
 #include "bilibili/util/json.hpp"
 #include "user_result.h"
 #include "home_result.h"
@@ -63,12 +65,38 @@ inline void from_json(const nlohmann::json& nlohmann_json_j, DynamicListResultWr
 
 class DynamicUpResult {
 public:
-    bool has_update;
+    bool has_update{false};
     std::string face;
     std::string uname;
-    uint64_t mid;
+    uint64_t mid{0};
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(DynamicUpResult, has_update, face, uname, mid);
+inline void to_json(nlohmann::json& nlohmann_json_j, const DynamicUpResult& nlohmann_json_t) {
+    NLOHMANN_JSON_EXPAND(NLOHMANN_JSON_PASTE(NLOHMANN_JSON_TO, has_update, face, uname, mid));
+}
+inline void from_json(const nlohmann::json& nlohmann_json_j, DynamicUpResult& nlohmann_json_t) {
+    // uplist 的 mid 字段曾经是数字，后来服务端改成了字符串，两种都兼容
+    if (nlohmann_json_j.contains("has_update") && nlohmann_json_j.at("has_update").is_boolean()) {
+        nlohmann_json_t.has_update = nlohmann_json_j.at("has_update").get<bool>();
+    }
+    if (nlohmann_json_j.contains("face") && nlohmann_json_j.at("face").is_string()) {
+        nlohmann_json_t.face = nlohmann_json_j.at("face").get<std::string>();
+    }
+    if (nlohmann_json_j.contains("uname") && nlohmann_json_j.at("uname").is_string()) {
+        nlohmann_json_t.uname = nlohmann_json_j.at("uname").get<std::string>();
+    }
+    if (nlohmann_json_j.contains("mid")) {
+        const auto& mid_json = nlohmann_json_j.at("mid");
+        if (mid_json.is_number_unsigned()) {
+            nlohmann_json_t.mid = mid_json.get<uint64_t>();
+        } else if (mid_json.is_number_integer()) {
+            int64_t val = mid_json.get<int64_t>();
+            if (val >= 0) nlohmann_json_t.mid = static_cast<uint64_t>(val);
+        } else if (mid_json.is_string()) {
+            const auto& s       = mid_json.get_ref<const std::string&>();
+            nlohmann_json_t.mid = std::strtoull(s.c_str(), nullptr, 10);
+        }
+    }
+}
 
 typedef std::vector<DynamicUpResult> DynamicUpListResult;
 
@@ -78,7 +106,14 @@ public:
 };
 inline void from_json(const nlohmann::json& nlohmann_json_j, DynamicUpListResultWrapper& nlohmann_json_t) {
     if (nlohmann_json_j.contains("items") && nlohmann_json_j.at("items").is_array()) {
-        nlohmann_json_j.at("items").get_to(nlohmann_json_t.items);
+        for (const auto& elem : nlohmann_json_j.at("items")) {
+            if (!elem.is_object()) continue;
+            try {
+                nlohmann_json_t.items.emplace_back(elem.get<DynamicUpResult>());
+            } catch (const std::exception&) {
+                // Skip malformed entry so a single bad item cannot discard the whole UP list
+            }
+        }
     }
 }
 };  // namespace bilibili

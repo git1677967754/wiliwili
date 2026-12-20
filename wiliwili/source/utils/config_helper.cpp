@@ -147,6 +147,10 @@ std::unordered_map<SettingItem, ProgramOption> ProgramConfig::SETTING_MAP = {
     {SettingItem::DLNA_IP, {"dlna_ip", {}, {}, 0}},
     {SettingItem::DLNA_NAME, {"dlna_name", {}, {}, 0}},
     {SettingItem::PLAYER_ASPECT, {"player_aspect", {"-1", "-2", "-3", "4:3", "16:9"}, {}, 0}},
+    {SettingItem::PLAYER_SUPER_RESOLUTION_MODE,
+     {"player_super_resolution_mode", {"fsr", "fsrcnnx", "anime4k"}, {}, 0}},
+    {SettingItem::PLAYER_INTERPOLATION_MODE,
+     {"player_interpolation_mode", {"mitchell", "oversample", "bicubic"}, {}, 0}},
     {SettingItem::HTTP_PROXY, {"http_proxy", {}, {}, 0}},
     {SettingItem::DANMAKU_STYLE_FONT, {"danmaku_style_font", {"stroke", "incline", "shadow", "pure"}, {}, 0}},
     {SettingItem::SHORTCUT_REFRESH, {"shortcut_refresh", {}, {}, 0}},
@@ -192,6 +196,8 @@ std::unordered_map<SettingItem, ProgramOption> ProgramConfig::SETTING_MAP = {
     {SettingItem::PLAYER_HIGHLIGHT_BAR, {"player_highlight_bar", {}, {}, 0}},
     {SettingItem::PLAYER_SKIP_OPENING_CREDITS, {"player_skip_opening_credits", {}, {}, 1}},
     {SettingItem::PLAYER_LOW_QUALITY, {"player_low_quality", {}, {}, 1}},
+    {SettingItem::PLAYER_SUPER_RESOLUTION, {"player_super_resolution", {}, {}, 0}},
+    {SettingItem::PLAYER_INTERPOLATION, {"player_interpolation", {}, {}, 0}},
 #if defined(IOS) || defined(__PSV__) || defined(__SWITCH__)
     {SettingItem::PLAYER_HWDEC, {"player_hwdec", {}, {}, 1}},
 #else
@@ -668,6 +674,12 @@ void ProgramConfig::load() {
 
     // 是否使用低质量解码
     MPVCore::LOW_QUALITY = getBoolOption(SettingItem::PLAYER_LOW_QUALITY);
+
+    // 超分辨率与视频插帧
+    MPVCore::SUPER_RESOLUTION      = getBoolOption(SettingItem::PLAYER_SUPER_RESOLUTION);
+    MPVCore::SUPER_RESOLUTION_MODE = getSettingItem(SettingItem::PLAYER_SUPER_RESOLUTION_MODE, std::string{"fsr"});
+    MPVCore::INTERPOLATION         = getBoolOption(SettingItem::PLAYER_INTERPOLATION);
+    MPVCore::INTERPOLATION_MODE    = getSettingItem(SettingItem::PLAYER_INTERPOLATION_MODE, std::string{"mitchell"});
 
     // 初始化滑动速度
 #ifdef _WIN32

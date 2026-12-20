@@ -55,6 +55,18 @@
                             <SelectorCell
                                     id="setting/video/inmemory"/>
 
+                            <brls:BooleanCell
+                                    id="setting/video/super_resolution"/>
+
+                            <SelectorCell
+                                    id="setting/video/super_resolution_mode"/>
+
+                            <brls:BooleanCell
+                                    id="setting/video/interpolation"/>
+
+                            <SelectorCell
+                                    id="setting/video/interpolation_mode"/>
+
                         </brls:Box>
                         <brls:Header
                                 width="auto"

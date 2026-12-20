@@ -3,6 +3,8 @@
 //
 
 #include <unistd.h>
+#include <fstream>
+#include <iterator>
 #include <nlohmann/json.hpp>
 #include <borealis/core/singleton.hpp>
 #include <borealis/core/application.hpp>
@@ -10,6 +12,9 @@
 #include <utility>
 #include <pystring.h>
 #include <cpr/filesystem.h>
+#ifdef USE_LIBROMFS
+#include <romfs/romfs.hpp>
+#endif
 #include "utils/config_helper.hpp"
 #include "utils/shader_helper.hpp"
 #include "view/mpv_core.hpp"
@@ -178,4 +183,91 @@ void ShaderHelper::save() {
     writeFile << content.dump(2);
     writeFile.close();
     brls::Logger::info("Write shader pack to: {}", path);
+}
+
+std::string ShaderHelper::joinShaders(const std::vector<std::string>& lists) {
+#ifdef _WIN32
+    const std::string separator = ";";
+#else
+    const std::string separator = ":";
+#endif
+    std::vector<std::string> nonEmpty;
+    for (const auto& item : lists) {
+        if (!item.empty()) nonEmpty.push_back(item);
+    }
+    return pystring::join(separator, nonEmpty);
+}
+
+std::string ShaderHelper::getBuiltinSuperResolutionShaders(const std::string& mode) {
+    std::vector<std::string> names;
+    if (mode == "fsrcnnx") {
+        names = {"FSRCNNX_x2_8-0-4-1.glsl"};
+    } else if (mode == "anime4k") {
+        names = {"Anime4K_Clamp_Highlights.glsl", "Anime4K_Restore_CNN_M.glsl", "Anime4K_Upscale_CNN_x2_M.glsl"};
+    } else {
+        names = {"FSR.glsl"};
+    }
+
+    const std::string outDir = ProgramConfig::instance().getConfigDir() + "/builtin_shaders";
+#ifndef IOS
+    try {
+        cpr::fs::create_directories(outDir);
+    } catch (const std::exception& e) {
+        brls::Logger::error("ShaderHelper: failed to create {}: {}", outDir, e.what());
+        return "";
+    }
+#endif
+
+    std::vector<std::string> mpvPaths;
+    mpvPaths.reserve(names.size());
+    for (const auto& name : names) {
+        std::string data;
+#ifdef USE_LIBROMFS
+        try {
+            auto res = romfs::get("mpv_shaders/" + name);
+            data.assign(reinterpret_cast<const char*>(res.string().data()), res.size());
+        } catch (const std::exception& e) {
+            brls::Logger::error("ShaderHelper: missing romfs shader {}: {}", name, e.what());
+            continue;
+        }
+#else
+        std::string srcPath = std::string(BRLS_RESOURCES) + "mpv_shaders/" + name;
+        std::ifstream src(srcPath, std::ios::binary);
+        if (!src) {
+            brls::Logger::error("ShaderHelper: cannot read shader {}", srcPath);
+            continue;
+        }
+        data.assign((std::istreambuf_iterator<char>(src)), std::istreambuf_iterator<char>());
+#endif
+        if (data.empty()) {
+            brls::Logger::error("ShaderHelper: shader {} is empty", name);
+            continue;
+        }
+
+        const std::string dstPath = outDir + "/" + name;
+        bool needWrite            = true;
+        {
+            std::ifstream check(dstPath, std::ios::binary | std::ios::ate);
+            if (check && static_cast<size_t>(check.tellg()) == data.size()) {
+                needWrite = false;
+            }
+        }
+        if (needWrite) {
+            std::ofstream dst(dstPath, std::ios::binary | std::ios::trunc);
+            if (!dst) {
+                brls::Logger::error("ShaderHelper: cannot write shader {}", dstPath);
+                continue;
+            }
+            dst.write(data.data(), static_cast<std::streamsize>(data.size()));
+            dst.close();
+            if (!dst) {
+                brls::Logger::error("ShaderHelper: failed writing shader {}", dstPath);
+                continue;
+            }
+            brls::Logger::info("ShaderHelper: extracted builtin shader {}", dstPath);
+        }
+        mpvPaths.emplace_back("~~/builtin_shaders/" + name);
+    }
+
+    return joinShaders(mpvPaths);
 }

@@ -413,6 +413,23 @@
       },
       "shader": {
         "header": "シェーダー"
+      },
+      "enhance": {
+        "header": "画質強化",
+        "super_resolution": "超解像",
+        "super_resolution_mode": "超解像モード",
+        "sr_fsr": "AMD FSR (汎用・高速)",
+        "sr_fsrcnnx": "FSRCNNX (ニューラルネット)",
+        "sr_anime4k": "Anime4K (アニメ)",
+        "interpolation": "フレーム補間",
+        "interpolation_mode": "補間モード",
+        "interp_mitchell": "バランス (Mitchell)",
+        "interp_oversample": "シャープ (Oversample)",
+        "interp_bicubic": "ソフト (Bicubic)",
+        "sr_on": "超解像オン ({})",
+        "sr_off": "超解像オフ",
+        "interp_on": "フレーム補間オン ({})",
+        "interp_off": "フレーム補間オフ"
       }
     },
     "cast": {
