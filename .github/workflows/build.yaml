@@ -87,12 +87,13 @@ jobs:
 
       - name: Install dependency
         run: |
-          for pkg in curl-8.23.0-3 mpv-0.42.0-2 libwebp-1.6.0-1; do
-            curl -sLO https://github.com/dragonflylee/mpv-build/releases/download/mingw-package/${MINGW_PACKAGE_PREFIX}-${pkg}-any.pkg.tar.zst
+          curl -fsSLO https://github.com/xfangfang/wiliwili/releases/download/v0.1.0/${MINGW_PACKAGE_PREFIX}-mpv-0.40.0-2-any.pkg.tar.zst
+          for pkg in curl-8.23.0-3 libwebp-1.6.0-1; do
+            curl -fsSLO https://github.com/dragonflylee/mpv-build/releases/download/mingw-package/${MINGW_PACKAGE_PREFIX}-${pkg}-any.pkg.tar.zst
           done
           pacman -U --noconfirm *.pkg.tar.zst
 
-          curl -sLO https://github.com/rainers/cv2pdb/releases/download/v0.54/cv2pdb-0.54.zip
+          curl -fsSLO https://github.com/rainers/cv2pdb/releases/download/v0.54/cv2pdb-0.54.zip
           unzip -o cv2pdb-0.54.zip cv2pdb64.exe -d /usr/bin
 
       - name: Update gamepad db
@@ -176,7 +177,7 @@ jobs:
 
   release:
     needs: [ version, build-win, build-flatpak ]
-    if: needs.version.outputs.is_release == 'true' && !cancelled()
+    if: success() && needs.version.outputs.is_release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

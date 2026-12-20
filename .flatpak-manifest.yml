@@ -54,14 +54,13 @@ modules:
       - name: libXpresent
         buildsystem: autotools
         sources:
-          - type: archive
-            url: https://xorg.freedesktop.org/archive/individual/lib/libXpresent-1.0.2.tar.xz
-            sha256: 4e5b21b4812206a4b223013606ae31170502c1043038777a1ef8f70c09d37602
+          - type: git
+            url: https://gitlab.freedesktop.org/xorg/lib/libxpresent.git
+            tag: libXpresent-1.0.2
+            commit: 4d92149372461bf575e8a09b1064a2884c38c3aa
             x-checker-data:
-              type: anitya
-              project-id: 17166
-              stable-only: true
-              url-template: https://xorg.freedesktop.org/archive/individual/lib/libXpresent-$version.tar.xz
+              type: git
+              tag-pattern: ^libXpresent-([\d.]+)$
 
       - name: libdisplay-info
         cleanup:
@@ -126,14 +125,13 @@ modules:
           - -DCMAKE_BUILD_TYPE=Release
           - -DBUILD_STATIC=0
         sources:
-          - type: archive
-            url: https://www.freedesktop.org/software/uchardet/releases/uchardet-0.0.8.tar.xz
-            sha256: e97a60cfc00a1c147a674b097bb1422abd9fa78a2d9ce3f3fdcc2e78a34ac5f0
+          - type: git
+            url: https://gitlab.freedesktop.org/uchardet/uchardet.git
+            tag: v0.0.8
+            commit: ae6302a016088ad07177f86d417b20010053632b
             x-checker-data:
-              type: anitya
-              project-id: 9265
-              stable-only: true
-              url-template: https://www.freedesktop.org/software/uchardet/releases/uchardet-$version.tar.xz
+              type: git
+              tag-pattern: ^v([\d.]+)$
 
       - name: libplacebo
         buildsystem: meson
