@@ -10,8 +10,11 @@
 namespace brls {
 class RadioCell;
 class BooleanCell;
+class DetailCell;
+class Header;
 class InputCell;
 class Label;
+class Box;
 }  // namespace brls
 
 class TextBox;
@@ -55,10 +58,16 @@ private:
     BRLS_BIND(brls::BooleanCell, btnOpencc, "setting/opencc");
     BRLS_BIND(brls::BooleanCell, btnQuality, "setting/video/quality");
     BRLS_BIND(brls::BooleanCell, btnHWDEC, "setting/video/hwdec");
+    BRLS_BIND(brls::Header, enhanceSrHeader, "setting/enhance/sr/header");
+    BRLS_BIND(brls::Box, enhanceSrBox, "setting/enhance/sr/box");
     BRLS_BIND(brls::BooleanCell, btnSuperResolution, "setting/video/super_resolution");
-    BRLS_BIND(BiliSelectorCell, selectorSuperResolutionMode, "setting/video/super_resolution_mode");
+    BRLS_BIND(brls::DetailCell, btnSrMaxEdge, "setting/video/sr_max_edge");
+    BRLS_BIND(brls::DetailCell, btnSrZones, "setting/video/sr_zones");
+    BRLS_BIND(brls::Header, enhanceInterpHeader, "setting/enhance/interp/header");
+    BRLS_BIND(brls::Box, enhanceInterpBox, "setting/enhance/interp/box");
     BRLS_BIND(brls::BooleanCell, btnInterpolation, "setting/video/interpolation");
-    BRLS_BIND(BiliSelectorCell, selectorInterpolationMode, "setting/video/interpolation_mode");
+    BRLS_BIND(brls::DetailCell, btnInterpTargetFps, "setting/video/interp_target_fps");
+    BRLS_BIND(brls::DetailCell, btnInterpZones, "setting/video/interp_zones");
     BRLS_BIND(brls::BooleanCell, btnAutoPlay, "setting/video/auto_play");
     BRLS_BIND(brls::BooleanCell, btnAutoFullscreen, "setting/video/auto_fullscreen");
     BRLS_BIND(BiliSelectorCell, selectorInmemory, "setting/video/inmemory");

@@ -6,6 +6,7 @@
 
 #include <borealis/core/box.hpp>
 #include <borealis/core/bind.hpp>
+#include "utils/event_helper.hpp"
 
 class ButtonClose;
 class BiliSelectorCell;
@@ -67,13 +68,12 @@ private:
     BRLS_BIND(brls::BooleanCell, btnSubtitle, "setting/video/subtitle");
     BRLS_BIND(brls::Box, subtitleBox, "setting/video/subtitle/box");
 
-    // video enhancement setting
+    // video enhancement setting (one-time override for current media)
     BRLS_BIND(brls::Header, enhanceHeader, "setting/enhance/header");
     BRLS_BIND(brls::Box, enhanceBox, "setting/enhance/box");
-    BRLS_BIND(brls::BooleanCell, btnSuperResolution, "setting/video/super_resolution");
-    BRLS_BIND(BiliSelectorCell, btnSuperResolutionMode, "setting/video/super_resolution_mode");
-    BRLS_BIND(brls::BooleanCell, btnInterpolation, "setting/video/interpolation");
-    BRLS_BIND(BiliSelectorCell, btnInterpolationMode, "setting/video/interpolation_mode");
+    BRLS_BIND(brls::DetailCell, btnSuperResolution, "setting/video/super_resolution");
+    BRLS_BIND(brls::DetailCell, btnInterpolation, "setting/video/interpolation");
+    MPVEvent::Subscription enhanceEventID;
 
     // shader setting
     BRLS_BIND(brls::Header, shaderHeader, "setting/shaders/header");
@@ -116,4 +116,6 @@ private:
     void setupEqualizerSetting(brls::SliderCell* cell, const std::string& title, SettingItem item, int initValue);
 
     void registerHideBackground(brls::View* view);
+
+    void refreshEnhanceCells();
 };

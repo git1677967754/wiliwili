@@ -2,6 +2,7 @@
 // Created by fang on 2022/8/22.
 //
 
+#include <algorithm>
 #include <pystring.h>
 #include <borealis/core/i18n.hpp>
 #include <borealis/core/application.hpp>
@@ -9,15 +10,19 @@
 #include <borealis/views/applet_frame.hpp>
 #include <borealis/views/dialog.hpp>
 #include <borealis/views/cells/cell_bool.hpp>
+#include <borealis/views/cells/cell_detail.hpp>
 #include <borealis/views/cells/cell_input.hpp>
+#include <borealis/views/header.hpp>
 
 #include "bilibili.h"
 #include "activity/setting_activity.hpp"
 #include "activity/search_activity_tv.hpp"
 #include "activity/hint_activity.hpp"
+#include "fragment/enhance_zone_setting.hpp"
 #include "fragment/setting_network.hpp"
 #include "fragment/test_rumble.hpp"
 #include "utils/config_helper.hpp"
+#include "utils/enhance_rule_manager.hpp"
 #include "utils/vibration_helper.hpp"
 #include "utils/dialog_helper.hpp"
 #include "utils/activity_helper.hpp"
@@ -105,6 +110,11 @@ const std::string_view OPENSOURCE =
     "AMD FidelityFX Super Resolution 1.0 (mpv GLSL port)\n"
     "--------------------------------\n"
     "Copyright (c) 2021 Advanced Micro Devices, Inc.\n\n"
+    "Licensed under MIT license\n\n\n"
+    "--------------------------------\n"
+    "AMD FidelityFX CAS (mpv GLSL port by agyild)\n"
+    "--------------------------------\n"
+    "Copyright (c) 2017-2019 Advanced Micro Devices, Inc.\n\n"
     "Licensed under MIT license\n\n\n"
     "--------------------------------\n"
     "FSRCNNX\n"
@@ -734,54 +744,168 @@ void SettingActivity::onContentAvailable() {
                      });
 
 #if defined(MPV_SW_RENDER) || defined(BOREALIS_USE_GXM) || defined(BOREALIS_USE_DEKO3D) || defined(PS4)
-    btnSuperResolution->setVisibility(brls::Visibility::GONE);
-    selectorSuperResolutionMode->setVisibility(brls::Visibility::GONE);
-    btnInterpolation->setVisibility(brls::Visibility::GONE);
-    selectorInterpolationMode->setVisibility(brls::Visibility::GONE);
+    enhanceSrHeader->setVisibility(brls::Visibility::GONE);
+    enhanceSrBox->setVisibility(brls::Visibility::GONE);
+    enhanceInterpHeader->setVisibility(brls::Visibility::GONE);
+    enhanceInterpBox->setVisibility(brls::Visibility::GONE);
 #else
-    /// Super Resolution
+    auto refreshSrSummary = [this]() {
+        auto& c        = ProgramConfig::instance();
+        int maxEdge    = c.getSuperResolutionMaxSourceEdge();
+        auto [dw, dh]  = MPVCore::instance().getDisplayResolution();
+        std::string edgeLabel;
+        if (maxEdge < 0) {
+            if (dw > 0 && dh > 0) {
+                edgeLabel = fmt::format(fmt::runtime("wiliwili/player/setting/enhance/max_edge_adaptive_res"_i18n),
+                                        (std::max)(dw, dh), (std::min)(dw, dh));
+            } else {
+                edgeLabel = "wiliwili/player/setting/enhance/max_edge_adaptive"_i18n;
+            }
+        } else if (maxEdge == 0) {
+            edgeLabel = "wiliwili/player/setting/enhance/max_edge_unlimited"_i18n;
+        } else if (maxEdge == 1200) {
+            edgeLabel = "wiliwili/player/setting/enhance/max_edge_skip_2k"_i18n;
+        } else if (maxEdge == 1600) {
+            edgeLabel = "wiliwili/player/setting/enhance/max_edge_skip_4k"_i18n;
+        } else {
+            edgeLabel = fmt::format("> {}px", maxEdge);
+        }
+        btnSrMaxEdge->setDetailText(edgeLabel);
+
+        auto zoneMap = c.getSuperResolutionZoneMap();
+        auto fb      = c.getSuperResolutionFallback();
+        if (zoneMap.empty()) {
+            btnSrZones->setDetailText(fmt::format(fmt::runtime("wiliwili/player/setting/enhance/zones_summary"_i18n),
+                                                  srLabel(fb)));
+        } else {
+            btnSrZones->setDetailText(
+                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/zones_summary_custom"_i18n), srLabel(fb),
+                            zoneMap.size()));
+        }
+    };
+
+    auto refreshInterpSummary = [this]() {
+        auto& c   = ProgramConfig::instance();
+        int fps   = c.getInterpolationTargetFps();
+        double hz = MPVCore::instance().getDisplayRefreshRate();
+        std::string fpsLabel;
+        if (fps <= 0) {
+            fpsLabel = fmt::format(fmt::runtime("wiliwili/player/setting/enhance/target_fps_auto_hz"_i18n), hz);
+        } else {
+            fpsLabel = fmt::format("{} fps", fps);
+        }
+        btnInterpTargetFps->setDetailText(fpsLabel);
+
+        auto zoneMap = c.getInterpolationZoneMap();
+        auto fb      = c.getInterpolationFallback();
+        if (zoneMap.empty()) {
+            btnInterpZones->setDetailText(
+                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/zones_summary"_i18n), interpLabel(fb)));
+        } else {
+            btnInterpZones->setDetailText(
+                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/zones_summary_custom"_i18n), interpLabel(fb),
+                            zoneMap.size()));
+        }
+    };
+
+    /// Smart Super Resolution
     bool srOn = conf.getBoolOption(SettingItem::PLAYER_SUPER_RESOLUTION);
-    btnSuperResolution->init("wiliwili/player/setting/enhance/super_resolution"_i18n, srOn, [this](bool value) {
+    btnSuperResolution->init("wiliwili/player/setting/enhance/super_resolution"_i18n, srOn, [](bool value) {
         ProgramConfig::instance().setSettingItem(SettingItem::PLAYER_SUPER_RESOLUTION, value);
-        selectorSuperResolutionMode->setVisibility(value ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
-        MPVCore::instance().setSuperResolution(value, true);
+        MPVCore::instance().applyEnhanceConfig();
     });
 
-    auto srOption = conf.getOptionData(SettingItem::PLAYER_SUPER_RESOLUTION_MODE);
-    selectorSuperResolutionMode->setVisibility(srOn ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
-    selectorSuperResolutionMode->init(
-        "wiliwili/player/setting/enhance/super_resolution_mode"_i18n,
-        {"wiliwili/player/setting/enhance/sr_fsr"_i18n,
-         "wiliwili/player/setting/enhance/sr_fsrcnnx"_i18n,
-         "wiliwili/player/setting/enhance/sr_anime4k"_i18n},
-        conf.getStringOptionIndex(SettingItem::PLAYER_SUPER_RESOLUTION_MODE), [srOption](int data) {
-            if (data < 0 || static_cast<size_t>(data) >= srOption.optionList.size()) return;
-            const auto& mode = srOption.optionList[data];
-            ProgramConfig::instance().setSettingItem(SettingItem::PLAYER_SUPER_RESOLUTION_MODE, mode);
-            MPVCore::instance().setSuperResolutionMode(mode, true);
-        });
+    btnSrMaxEdge->setText("wiliwili/player/setting/enhance/max_edge_title"_i18n);
+    btnSrMaxEdge->registerClickAction([refreshSrSummary](...) {
+        const std::vector<int> values = {EnhanceRuleManager::MAX_SOURCE_EDGE_SCREEN_ADAPTIVE, 1200, 1600,
+                                         EnhanceRuleManager::MAX_SOURCE_EDGE_UNLIMITED};
+        auto [dw, dh]                 = MPVCore::instance().getDisplayResolution();
+        std::string adaptiveOpt       = (dw > 0 && dh > 0)
+                                            ? fmt::format(fmt::runtime("wiliwili/player/setting/enhance/max_edge_adaptive_res"_i18n),
+                                                          (std::max)(dw, dh), (std::min)(dw, dh))
+                                            : "wiliwili/player/setting/enhance/max_edge_adaptive"_i18n;
+        std::vector<std::string> options = {
+            adaptiveOpt,
+            "wiliwili/player/setting/enhance/max_edge_skip_2k"_i18n,
+            "wiliwili/player/setting/enhance/max_edge_skip_4k"_i18n,
+            "wiliwili/player/setting/enhance/max_edge_unlimited"_i18n,
+        };
+        int cur      = ProgramConfig::instance().getSuperResolutionMaxSourceEdge();
+        int selected = 0;
+        for (size_t i = 0; i < values.size(); ++i) {
+            if (values[i] == cur) {
+                selected = static_cast<int>(i);
+                break;
+            }
+        }
+        BaseDropdown::text(
+            "wiliwili/player/setting/enhance/max_edge_title"_i18n, options,
+            [values, refreshSrSummary](int idx) {
+                if (idx < 0 || static_cast<size_t>(idx) >= values.size()) return;
+                ProgramConfig::instance().setSuperResolutionMaxSourceEdge(values[idx]);
+                MPVCore::instance().applyEnhanceConfig();
+                refreshSrSummary();
+            },
+            selected);
+        return true;
+    });
 
-    /// Frame Interpolation
+    btnSrZones->setText("wiliwili/player/setting/enhance/zones_entry"_i18n);
+    btnSrZones->registerClickAction([refreshSrSummary](...) {
+        auto* view = new EnhanceZoneSetting(EnhanceZoneMode::SUPER_RESOLUTION, refreshSrSummary);
+        brls::Application::pushActivity(new brls::Activity(view));
+        return true;
+    });
+
+    /// Native Smooth Frame Interpolation
     bool interpOn = conf.getBoolOption(SettingItem::PLAYER_INTERPOLATION);
-    btnInterpolation->init("wiliwili/player/setting/enhance/interpolation"_i18n, interpOn, [this](bool value) {
+    btnInterpolation->init("wiliwili/player/setting/enhance/interpolation"_i18n, interpOn, [](bool value) {
         ProgramConfig::instance().setSettingItem(SettingItem::PLAYER_INTERPOLATION, value);
-        selectorInterpolationMode->setVisibility(value ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
-        MPVCore::instance().setInterpolation(value, true);
+        MPVCore::instance().applyEnhanceConfig();
     });
 
-    auto interpOption = conf.getOptionData(SettingItem::PLAYER_INTERPOLATION_MODE);
-    selectorInterpolationMode->setVisibility(interpOn ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
-    selectorInterpolationMode->init(
-        "wiliwili/player/setting/enhance/interpolation_mode"_i18n,
-        {"wiliwili/player/setting/enhance/interp_mitchell"_i18n,
-         "wiliwili/player/setting/enhance/interp_oversample"_i18n,
-         "wiliwili/player/setting/enhance/interp_bicubic"_i18n},
-        conf.getStringOptionIndex(SettingItem::PLAYER_INTERPOLATION_MODE), [interpOption](int data) {
-            if (data < 0 || static_cast<size_t>(data) >= interpOption.optionList.size()) return;
-            const auto& mode = interpOption.optionList[data];
-            ProgramConfig::instance().setSettingItem(SettingItem::PLAYER_INTERPOLATION_MODE, mode);
-            MPVCore::instance().setInterpolationMode(mode, true);
-        });
+    btnInterpTargetFps->setText("wiliwili/player/setting/enhance/target_fps_title"_i18n);
+    btnInterpTargetFps->registerClickAction([refreshInterpSummary](...) {
+        const std::vector<int> values    = {0, 60, 90, 120, 144, 165, 240};
+        double hz                        = MPVCore::instance().getDisplayRefreshRate();
+        std::vector<std::string> options = {
+            fmt::format(fmt::runtime("wiliwili/player/setting/enhance/target_fps_auto_hz"_i18n), hz),
+            "60 fps",
+            "90 fps",
+            "120 fps",
+            "144 fps",
+            "165 fps",
+            "240 fps",
+        };
+        int cur      = ProgramConfig::instance().getInterpolationTargetFps();
+        int selected = 0;
+        for (size_t i = 0; i < values.size(); ++i) {
+            if (values[i] == cur) {
+                selected = static_cast<int>(i);
+                break;
+            }
+        }
+        BaseDropdown::text(
+            "wiliwili/player/setting/enhance/target_fps_title"_i18n, options,
+            [values, refreshInterpSummary](int idx) {
+                if (idx < 0 || static_cast<size_t>(idx) >= values.size()) return;
+                ProgramConfig::instance().setInterpolationTargetFps(values[idx]);
+                MPVCore::instance().applyEnhanceConfig();
+                refreshInterpSummary();
+            },
+            selected);
+        return true;
+    });
+
+    btnInterpZones->setText("wiliwili/player/setting/enhance/zones_entry"_i18n);
+    btnInterpZones->registerClickAction([refreshInterpSummary](...) {
+        auto* view = new EnhanceZoneSetting(EnhanceZoneMode::INTERPOLATION, refreshInterpSummary);
+        brls::Application::pushActivity(new brls::Activity(view));
+        return true;
+    });
+
+    refreshSrSummary();
+    refreshInterpSummary();
 #endif
 
     // 添加直播侧边栏弹幕数量设置

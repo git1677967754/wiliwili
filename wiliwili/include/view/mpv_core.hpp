@@ -7,6 +7,8 @@
 #include <unordered_map>
 #include <vector>
 #include <string>
+#include <optional>
+#include <utility>
 #include <cstdlib>
 #include <fmt/format.h>
 #include <borealis/core/geometry.hpp>
@@ -58,6 +60,7 @@ struct GLShader {
 #endif
 
 #include "utils/event_helper.hpp"
+#include "utils/enhance_rule_manager.hpp"
 
 #ifdef MPV_BUNDLE_DLL
 #include <MemoryModule.h>
@@ -327,6 +330,30 @@ public:
 
     void updateHwdecMode();
 
+    void prepareEnhanceForMedia(const std::string &mediaKey, const EnhanceMediaMetadata &meta);
+
+    void updateEnhanceMetadata(std::optional<int> liveParentAreaId, std::optional<int> liveAreaId);
+
+    void updateEnhanceSourceResolution(int width, int height);
+
+    void clearEnhanceMedia();
+
+    void setManualSuperResolution(SuperResolutionType type, bool showHint = true);
+
+    void resetSuperResolutionToAuto(bool showHint = true);
+
+    void setManualInterpolation(FrameInterpolationType type, bool showHint = true);
+
+    void resetInterpolationToAuto(bool showHint = true);
+
+    void resetAppliedEnhanceCache();
+
+    void applyEnhanceConfig(bool force = false, bool forceSr = false, bool forceInterp = false);
+
+    std::pair<int, int> getDisplayResolution() const;
+
+    double resolveInterpolationTargetFps() const;
+
     double getDisplayRefreshRate() const;
 
     /// Send command to mpv
@@ -379,6 +406,22 @@ public:
     // 视频插帧
     inline static bool INTERPOLATION             = false;
     inline static std::string INTERPOLATION_MODE = "mitchell";
+
+    // 运行时画质增强状态（自动规则 + 单次临时切换）
+    std::string enhanceMediaKey;
+    EnhanceMediaMetadata enhanceMediaMeta{};
+    int enhanceSourceWidth  = 0;
+    int enhanceSourceHeight = 0;
+    int64_t observedVideoWidth  = 0;
+    int64_t observedVideoHeight = 0;
+    std::optional<SuperResolutionType> manualSuperResolution;
+    std::optional<FrameInterpolationType> manualInterpolation;
+    SuperResolutionType effectiveSuperResolution       = SuperResolutionType::DISABLE;
+    FrameInterpolationType effectiveInterpolation    = FrameInterpolationType::DISABLE;
+    SuperResolutionType autoResolvedSuperResolution    = SuperResolutionType::DISABLE;
+    FrameInterpolationType autoResolvedInterpolation = FrameInterpolationType::DISABLE;
+    bool superResolutionSkippedByResolution            = false;
+    std::string enhanceCategoryLabel;
 
     // 视频缓存（是否使用内存缓存视频，值为缓存的大小，单位MB）
     inline static int INMEMORY_CACHE = 0;
@@ -508,6 +551,12 @@ private:
 
     // MPV 内部事件，传递内容为: 事件类型
     MPVEvent mpvCoreEvent;
+
+    // 已下发到 mpv 的画质增强参数缓存，用于跳过重复指令
+    std::optional<SuperResolutionType> lastAppliedSr;
+    std::string lastAppliedCustomShader;
+    std::optional<FrameInterpolationType> lastAppliedInterp;
+    double lastAppliedTargetFps = -1.0;
 
     // 当前软件是否在前台的回调
     brls::Event<bool>::Subscription focusSubscription;

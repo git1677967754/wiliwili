@@ -842,4 +842,6 @@ BasePlayerActivity::~BasePlayerActivity() {
     APP_E->unsubscribe(customEventSubscribeID);
     // 停止视频播放
     this->video->stop();
+    // 清理画质增强运行状态，避免退出播放器后残留临时配置
+    MPVCore::instance().clearEnhanceMedia();
 }

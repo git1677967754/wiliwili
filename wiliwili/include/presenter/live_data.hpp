@@ -23,6 +23,8 @@ public:
 
     virtual void onAnchorTitleInfo(const std::string& title) {}
 
+    virtual void onLiveRoomAreaInfo(int parentAreaId, int areaId) {}
+
     void requestData(int roomid);
 
     void reportHistory(int roomid);
@@ -34,6 +36,8 @@ public:
     void requestLiveAnchorInfo(int roomid);
 
     void requestLiveAnchorTitle(int roomid);
+
+    void requestLiveRoomAreaInfo(int roomid);
 
     std::string getQualityDescription(int qn);
 

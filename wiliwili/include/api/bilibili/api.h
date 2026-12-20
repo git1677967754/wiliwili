@@ -108,6 +108,8 @@ const std::string LiveHistoryDanmaku = _liveBase + "/xlive/web-room/v1/dM/gethis
 const std::string LiveUrl = _liveBase + "/room/v1/Room/playUrl";
 /// 直播API V2
 const std::string RoomPlayInfo = _liveBase + "/xlive/web-room/v2/index/getRoomPlayInfo";
+/// 直播间信息（分区等）
+const std::string RoomInfo = _liveBase + "/room/v1/Room/get_info";
 /// 是否为大航海专属直播
 const std::string RoomPayInfo = _liveBase + "/av/v1/PayLive/liveValidate";
 /// 大航海直播的付费链接

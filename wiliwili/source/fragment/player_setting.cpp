@@ -50,7 +50,12 @@ PlayerSetting::PlayerSetting() {
     });
 }
 
-PlayerSetting::~PlayerSetting() { brls::Logger::debug("Fragment PlayerSetting: delete"); }
+PlayerSetting::~PlayerSetting() {
+#if !defined(MPV_SW_RENDER) && !defined(BOREALIS_USE_GXM) && !defined(BOREALIS_USE_DEKO3D) && !defined(PS4)
+    MPV_E->unsubscribe(enhanceEventID);
+#endif
+    brls::Logger::debug("Fragment PlayerSetting: delete");
+}
 
 brls::View* PlayerSetting::create() { return new PlayerSetting(); }
 
@@ -116,58 +121,73 @@ void PlayerSetting::setupVideoEnhancement() {
     enhanceBox->setVisibility(brls::Visibility::GONE);
     return;
 #else
-    auto& conf = ProgramConfig::instance();
-
-    bool srOn = conf.getBoolOption(SettingItem::PLAYER_SUPER_RESOLUTION);
-    btnSuperResolution->init("wiliwili/player/setting/enhance/super_resolution"_i18n, srOn, [this](bool value) {
-        ProgramConfig::instance().setSettingItem(SettingItem::PLAYER_SUPER_RESOLUTION, value);
-        btnSuperResolutionMode->setVisibility(value ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
-        MPVCore::instance().setSuperResolution(value, true);
-        GA("player_setting", {{"super_resolution", value ? "true" : "false"}});
+    btnSuperResolution->setText("wiliwili/player/setting/enhance/super_resolution"_i18n);
+    btnSuperResolution->registerClickAction([this](...) {
+        VideoView::showSuperResolutionPicker([this]() { this->refreshEnhanceCells(); });
+        return true;
     });
 
-    auto srOption = conf.getOptionData(SettingItem::PLAYER_SUPER_RESOLUTION_MODE);
-    btnSuperResolutionMode->setVisibility(srOn ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
-    btnSuperResolutionMode->init(
-        "wiliwili/player/setting/enhance/super_resolution_mode"_i18n,
-        {"wiliwili/player/setting/enhance/sr_fsr"_i18n,
-         "wiliwili/player/setting/enhance/sr_fsrcnnx"_i18n,
-         "wiliwili/player/setting/enhance/sr_anime4k"_i18n},
-        conf.getStringOptionIndex(SettingItem::PLAYER_SUPER_RESOLUTION_MODE), [srOption](int data) {
-            if (data < 0 || static_cast<size_t>(data) >= srOption.optionList.size()) return;
-            const auto& mode = srOption.optionList[data];
-            ProgramConfig::instance().setSettingItem(SettingItem::PLAYER_SUPER_RESOLUTION_MODE, mode);
-            MPVCore::instance().setSuperResolutionMode(mode, true);
-            GA("player_setting", {{"super_resolution_mode", mode}});
-        });
-
-    bool interpOn = conf.getBoolOption(SettingItem::PLAYER_INTERPOLATION);
-    btnInterpolation->init("wiliwili/player/setting/enhance/interpolation"_i18n, interpOn, [this](bool value) {
-        ProgramConfig::instance().setSettingItem(SettingItem::PLAYER_INTERPOLATION, value);
-        btnInterpolationMode->setVisibility(value ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
-        MPVCore::instance().setInterpolation(value, true);
-        GA("player_setting", {{"interpolation", value ? "true" : "false"}});
+    btnInterpolation->setText("wiliwili/player/setting/enhance/interpolation"_i18n);
+    btnInterpolation->registerClickAction([this](...) {
+        VideoView::showInterpolationPicker([this]() { this->refreshEnhanceCells(); });
+        return true;
     });
-
-    auto interpOption = conf.getOptionData(SettingItem::PLAYER_INTERPOLATION_MODE);
-    btnInterpolationMode->setVisibility(interpOn ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
-    btnInterpolationMode->init(
-        "wiliwili/player/setting/enhance/interpolation_mode"_i18n,
-        {"wiliwili/player/setting/enhance/interp_mitchell"_i18n,
-         "wiliwili/player/setting/enhance/interp_oversample"_i18n,
-         "wiliwili/player/setting/enhance/interp_bicubic"_i18n},
-        conf.getStringOptionIndex(SettingItem::PLAYER_INTERPOLATION_MODE), [interpOption](int data) {
-            if (data < 0 || static_cast<size_t>(data) >= interpOption.optionList.size()) return;
-            const auto& mode = interpOption.optionList[data];
-            ProgramConfig::instance().setSettingItem(SettingItem::PLAYER_INTERPOLATION_MODE, mode);
-            MPVCore::instance().setInterpolationMode(mode, true);
-            GA("player_setting", {{"interpolation_mode", mode}});
-        });
 
     registerHideBackground(btnSuperResolution);
-    registerHideBackground(btnSuperResolutionMode);
     registerHideBackground(btnInterpolation);
-    registerHideBackground(btnInterpolationMode);
+
+    refreshEnhanceCells();
+    enhanceEventID = MPV_E->subscribe([this](MpvEventEnum e) {
+        if (e == MpvEventEnum::ENHANCE_STATE_CHANGE) {
+            this->refreshEnhanceCells();
+        }
+    });
+#endif
+}
+
+void PlayerSetting::refreshEnhanceCells() {
+#if defined(MPV_SW_RENDER) || defined(BOREALIS_USE_GXM) || defined(BOREALIS_USE_DEKO3D) || defined(PS4)
+    return;
+#else
+    auto& mpv  = MPVCore::instance();
+    auto theme = brls::Application::getTheme();
+
+    std::string category = mpv.enhanceCategoryLabel.empty()
+                               ? "wiliwili/player/setting/enhance/fallback_label"_i18n
+                               : mpv.enhanceCategoryLabel;
+    enhanceHeader->setTitle(
+        fmt::format(fmt::runtime("wiliwili/player/setting/enhance/drawer_header_fmt"_i18n), category));
+
+    if (mpv.manualSuperResolution.has_value()) {
+        btnSuperResolution->setDetailText(
+            fmt::format(fmt::runtime("wiliwili/player/setting/enhance/manual_fmt"_i18n),
+                        srLabel(mpv.effectiveSuperResolution)));
+        btnSuperResolution->setDetailTextColor(theme["brls/list/listItem_value_color"]);
+    } else if (mpv.superResolutionSkippedByResolution) {
+        btnSuperResolution->setDetailText("wiliwili/player/setting/enhance/auto_skipped_short"_i18n);
+        btnSuperResolution->setDetailTextColor(theme["brls/text_disabled"]);
+    } else {
+        btnSuperResolution->setDetailText(
+            fmt::format(fmt::runtime("wiliwili/player/setting/enhance/auto_fmt"_i18n),
+                        srLabel(mpv.effectiveSuperResolution)));
+        btnSuperResolution->setDetailTextColor(mpv.effectiveSuperResolution != SuperResolutionType::DISABLE
+                                                   ? theme["brls/list/listItem_value_color"]
+                                                   : theme["brls/text_disabled"]);
+    }
+
+    if (mpv.manualInterpolation.has_value()) {
+        btnInterpolation->setDetailText(
+            fmt::format(fmt::runtime("wiliwili/player/setting/enhance/manual_fmt"_i18n),
+                        interpLabel(mpv.effectiveInterpolation)));
+        btnInterpolation->setDetailTextColor(theme["brls/list/listItem_value_color"]);
+    } else {
+        btnInterpolation->setDetailText(
+            fmt::format(fmt::runtime("wiliwili/player/setting/enhance/auto_fmt"_i18n),
+                        interpLabel(mpv.effectiveInterpolation)));
+        btnInterpolation->setDetailTextColor(mpv.effectiveInterpolation != FrameInterpolationType::DISABLE
+                                                 ? theme["brls/list/listItem_value_color"]
+                                                 : theme["brls/text_disabled"]);
+    }
 #endif
 }
 

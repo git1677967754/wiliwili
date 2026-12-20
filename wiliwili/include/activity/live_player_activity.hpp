@@ -57,6 +57,9 @@ public:
 
     // 新增：处理主播称号信息
     void onAnchorTitleInfo(const std::string& title) override;
+
+    // 新增：处理直播间分区信息（用于智能超分/插帧匹配）
+    void onLiveRoomAreaInfo(int parentAreaId, int areaId) override;
     
     // 新增：更新看过人数
     void updateWatchedCount(int watched_count);

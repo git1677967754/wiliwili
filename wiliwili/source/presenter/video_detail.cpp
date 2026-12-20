@@ -225,6 +225,15 @@ void VideoDetail::requestVideoInfo(const std::string& bvid) {
                     return;
                 }
 
+                // 准备该视频的画质增强元信息（新视频自动重置临时覆盖）
+                EnhanceMediaMetadata enhanceMeta;
+                enhanceMeta.isLive = false;
+                if (videoDetailResult.tid > 0) enhanceMeta.tid = videoDetailResult.tid;
+                enhanceMeta.tname = videoDetailResult.tname;
+                if (videoDetailResult.tid_v2 > 0) enhanceMeta.tidV2 = videoDetailResult.tid_v2;
+                enhanceMeta.tnameV2 = videoDetailResult.tname_v2;
+                MPVCore::instance().prepareEnhanceForMedia("vod:" + videoDetailResult.bvid, enhanceMeta);
+
                 // 请求视频播放地址
                 this->requestVideoUrl(this->videoDetailResult.bvid, this->videoDetailPage.cid);
 
@@ -385,6 +394,10 @@ void VideoDetail::changeEpisode(const bilibili::SeasonEpisodeResult& i) {
     MPVCore::instance().reset();
 
     this->onSeasonEpisodeInfo(i);
+    EnhanceMediaMetadata enhanceMeta;
+    enhanceMeta.isLive = false;
+    if (seasonInfo.type > 0) enhanceMeta.pgcType = static_cast<int>(seasonInfo.type);
+    MPVCore::instance().prepareEnhanceForMedia(fmt::format("pgc:{}:{}", seasonInfo.season_id, i.id), enhanceMeta);
     this->requestSeasonVideoUrl(i.bvid, i.cid);
     this->requestVideoComment(std::to_string(i.aid), 0, 3);
     this->requestVideoRelationInfo(i.id);

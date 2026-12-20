@@ -9,6 +9,7 @@
 #include "presenter/live_data.hpp"
 #include "utils/config_helper.hpp"
 #include "bilibili.h"
+#include "bilibili/api.h"
 #include "api/bilibili/util/http.hpp"
 
 void LiveDataRequest::requestData(int roomid) {
@@ -193,4 +194,45 @@ void LiveDataRequest::requestLiveAnchorTitle(int roomid) {
                 ASYNC_RELEASE
             }
         });
+}
+
+void LiveDataRequest::requestLiveRoomAreaInfo(int roomid) {
+    brls::Logger::debug("requesting live room area info for room: {}", roomid);
+
+    ASYNC_RETAIN
+    cpr::Parameters params = {{"room_id", std::to_string(roomid)}};
+    cpr::Url url           = cpr::Url{bilibili::Api::RoomInfo};
+
+    auto session = bilibili::HTTP::createSession();
+    session->SetUrl(url);
+    session->SetParameters(params);
+
+    session->GetCallback<>([ASYNC_TOKEN](const cpr::Response& r) {
+        if (r.status_code == 200) {
+            try {
+                auto json        = nlohmann::json::parse(r.text);
+                int parentAreaId = 0;
+                int areaId       = 0;
+                if (json.contains("data") && json["data"].is_object()) {
+                    const auto& d = json["data"];
+                    if (d.contains("parent_area_id") && d["parent_area_id"].is_number()) {
+                        parentAreaId = d["parent_area_id"].get<int>();
+                    }
+                    if (d.contains("area_id") && d["area_id"].is_number()) {
+                        areaId = d["area_id"].get<int>();
+                    }
+                }
+                brls::sync([ASYNC_TOKEN, parentAreaId, areaId]() {
+                    ASYNC_RELEASE
+                    this->onLiveRoomAreaInfo(parentAreaId, areaId);
+                });
+            } catch (const std::exception& e) {
+                brls::Logger::error("Failed to parse live room area info: {}", e.what());
+                ASYNC_RELEASE
+            }
+        } else {
+            brls::Logger::error("Failed to get live room area info: HTTP {}", r.status_code);
+            ASYNC_RELEASE
+        }
+    });
 }

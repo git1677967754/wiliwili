@@ -55,17 +55,51 @@
                             <SelectorCell
                                     id="setting/video/inmemory"/>
 
+                        </brls:Box>
+                        <brls:Header
+                                id="setting/enhance/sr/header"
+                                width="auto"
+                                height="auto"
+                                title="@i18n/wiliwili/player/setting/enhance/sr_section_header"
+                                marginBottom="0px"/>
+                        <brls:Box
+                                id="setting/enhance/sr/box"
+                                width="100%"
+                                height="auto"
+                                axis="column"
+                                marginBottom="30px">
+
                             <brls:BooleanCell
                                     id="setting/video/super_resolution"/>
 
-                            <SelectorCell
-                                    id="setting/video/super_resolution_mode"/>
+                            <brls:DetailCell
+                                    id="setting/video/sr_max_edge"/>
+
+                            <brls:DetailCell
+                                    id="setting/video/sr_zones"/>
+
+                        </brls:Box>
+                        <brls:Header
+                                id="setting/enhance/interp/header"
+                                width="auto"
+                                height="auto"
+                                title="@i18n/wiliwili/player/setting/enhance/interp_section_header"
+                                marginBottom="0px"/>
+                        <brls:Box
+                                id="setting/enhance/interp/box"
+                                width="100%"
+                                height="auto"
+                                axis="column"
+                                marginBottom="30px">
 
                             <brls:BooleanCell
                                     id="setting/video/interpolation"/>
 
-                            <SelectorCell
-                                    id="setting/video/interpolation_mode"/>
+                            <brls:DetailCell
+                                    id="setting/video/interp_target_fps"/>
+
+                            <brls:DetailCell
+                                    id="setting/video/interp_zones"/>
 
                         </brls:Box>
                         <brls:Header

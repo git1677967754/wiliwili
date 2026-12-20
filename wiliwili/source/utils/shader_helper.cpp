@@ -198,14 +198,41 @@ std::string ShaderHelper::joinShaders(const std::vector<std::string>& lists) {
     return pystring::join(separator, nonEmpty);
 }
 
-std::string ShaderHelper::getBuiltinSuperResolutionShaders(const std::string& mode) {
+std::string ShaderHelper::getBuiltinSuperResolutionShaders(SuperResolutionType type) {
     std::vector<std::string> names;
-    if (mode == "fsrcnnx") {
-        names = {"FSRCNNX_x2_8-0-4-1.glsl"};
-    } else if (mode == "anime4k") {
-        names = {"Anime4K_Clamp_Highlights.glsl", "Anime4K_Restore_CNN_M.glsl", "Anime4K_Upscale_CNN_x2_M.glsl"};
-    } else {
-        names = {"FSR.glsl"};
+    switch (type) {
+        case SuperResolutionType::DISABLE:
+            return "";
+        case SuperResolutionType::EFFICIENCY:
+            names = {
+                "Anime4K_Clamp_Highlights.glsl",
+                "Anime4K_Restore_CNN_M.glsl",
+                "Anime4K_Restore_CNN_S.glsl",
+                "Anime4K_Upscale_CNN_x2_M.glsl",
+                "Anime4K_AutoDownscalePre_x2.glsl",
+                "Anime4K_AutoDownscalePre_x4.glsl",
+                "Anime4K_Upscale_CNN_x2_S.glsl",
+            };
+            break;
+        case SuperResolutionType::QUALITY:
+            names = {
+                "Anime4K_Clamp_Highlights.glsl",
+                "Anime4K_Restore_CNN_VL.glsl",
+                "Anime4K_Upscale_CNN_x2_VL.glsl",
+                "Anime4K_AutoDownscalePre_x2.glsl",
+                "Anime4K_AutoDownscalePre_x4.glsl",
+                "Anime4K_Upscale_CNN_x2_M.glsl",
+            };
+            break;
+        case SuperResolutionType::FSRCNNX:
+            names = {"FSRCNNX_x2_8-0-4-1.glsl"};
+            break;
+        case SuperResolutionType::CAS:
+            names = {"CAS-scaled.glsl"};
+            break;
+        case SuperResolutionType::FSR:
+            names = {"FSR.glsl"};
+            break;
     }
 
     const std::string outDir = ProgramConfig::instance().getConfigDir() + "/builtin_shaders";
@@ -270,4 +297,8 @@ std::string ShaderHelper::getBuiltinSuperResolutionShaders(const std::string& mo
     }
 
     return joinShaders(mpvPaths);
+}
+
+std::string ShaderHelper::getBuiltinSuperResolutionShaders(const std::string& mode) {
+    return getBuiltinSuperResolutionShaders(srFromName(mode).value_or(SuperResolutionType::FSR));
 }

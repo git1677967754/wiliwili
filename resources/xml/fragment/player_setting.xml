@@ -58,6 +58,23 @@
 
                 </brls:Box>
                 <brls:Header
+                        id="setting/enhance/header"
+                        width="auto"
+                        height="auto"
+                        title="@i18n/wiliwili/player/setting/enhance/header"
+                        marginBottom="0px"/>
+                <brls:Box
+                        id="setting/enhance/box"
+                        width="100%"
+                        height="auto"
+                        axis="column"
+                        marginBottom="30px">
+                    <brls:DetailCell
+                            id="setting/video/super_resolution"/>
+                    <brls:DetailCell
+                            id="setting/video/interpolation"/>
+                </brls:Box>
+                <brls:Header
                         width="auto"
                         height="auto"
                         title="@i18n/wiliwili/player/setting/common/header"
@@ -127,27 +144,6 @@
                     <brls:InputNumericCell
                             id="setting/video/custom/clip/end"
                             visibility="gone"/>
-                </brls:Box>
-                <brls:Header
-                        id="setting/enhance/header"
-                        width="auto"
-                        height="auto"
-                        title="@i18n/wiliwili/player/setting/enhance/header"
-                        marginBottom="0px"/>
-                <brls:Box
-                        id="setting/enhance/box"
-                        width="100%"
-                        height="auto"
-                        axis="column"
-                        marginBottom="30px">
-                    <brls:BooleanCell
-                            id="setting/video/super_resolution"/>
-                    <SelectorCell
-                            id="setting/video/super_resolution_mode"/>
-                    <brls:BooleanCell
-                            id="setting/video/interpolation"/>
-                    <SelectorCell
-                            id="setting/video/interpolation_mode"/>
                 </brls:Box>
                 <brls:Header
                         id="setting/shaders/header"

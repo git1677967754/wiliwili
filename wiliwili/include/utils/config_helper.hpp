@@ -11,6 +11,7 @@
 #include <unordered_set>
 #include <nlohmann/json.hpp>
 #include "analytics.h"
+#include "utils/enhance_rule_manager.hpp"
 #include "borealis/core/singleton.hpp"
 #include "borealis/core/logger.hpp"
 
@@ -47,8 +48,14 @@ enum class SettingItem {
     PLAYER_LOW_QUALITY,
     PLAYER_SUPER_RESOLUTION,
     PLAYER_SUPER_RESOLUTION_MODE,
+    PLAYER_SUPER_RESOLUTION_ZONE_MAP,
+    PLAYER_SUPER_RESOLUTION_FALLBACK,
+    PLAYER_SUPER_RESOLUTION_MAX_SOURCE_EDGE,
     PLAYER_INTERPOLATION,
     PLAYER_INTERPOLATION_MODE,
+    PLAYER_INTERPOLATION_ZONE_MAP,
+    PLAYER_INTERPOLATION_FALLBACK,
+    PLAYER_INTERPOLATION_TARGET_FPS,
     PLAYER_INMEMORY_CACHE,
     PLAYER_HWDEC,
     PLAYER_HWDEC_CUSTOM,
@@ -253,6 +260,24 @@ public:
     bool getBoolOption(SettingItem item);
 
     int getStringOptionIndex(SettingItem item);
+
+    std::map<std::string, SuperResolutionType> getSuperResolutionZoneMap();
+    void setSuperResolutionZoneOverride(const std::string& categoryId, SuperResolutionType value,
+                                        SuperResolutionType defaultValue);
+    SuperResolutionType getSuperResolutionFallback();
+    void setSuperResolutionFallback(SuperResolutionType value);
+    int getSuperResolutionMaxSourceEdge();
+    void setSuperResolutionMaxSourceEdge(int value);
+    void resetSuperResolutionConfig();
+
+    std::map<std::string, FrameInterpolationType> getInterpolationZoneMap();
+    void setInterpolationZoneOverride(const std::string& categoryId, FrameInterpolationType value,
+                                      FrameInterpolationType defaultValue);
+    FrameInterpolationType getInterpolationFallback();
+    void setInterpolationFallback(FrameInterpolationType value);
+    int getInterpolationTargetFps();
+    void setInterpolationTargetFps(int value);
+    void resetInterpolationConfig();
 
     void load();
 

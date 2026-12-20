@@ -45,17 +45,29 @@ void VideoProfile::update() {
     labelVideoDrop->setText(fmt::format("{} (decoder) {} (output)", mpvCore->getInt("decoder-frame-drop-count"),
                                         mpvCore->getInt("frame-drop-count")));
     labelVideoSync->setText(fmt::format("{:.5f}", mpvCore->getDouble("avsync")));
-    if (MPVCore::SUPER_RESOLUTION) {
-        labelVideoSR->setText(fmt::format("{} ({})", MPVCore::SUPER_RESOLUTION_MODE, mpvCore->getString("scale")));
+    std::string category = mpvCore->enhanceCategoryLabel.empty() ? "Fallback" : mpvCore->enhanceCategoryLabel;
+    if (mpvCore->effectiveSuperResolution != SuperResolutionType::DISABLE) {
+        std::string origin = mpvCore->manualSuperResolution.has_value() ? "Manual" : "Auto";
+        labelVideoSR->setText(fmt::format("{} [{} · {}] ({})", srToName(mpvCore->effectiveSuperResolution), origin,
+                                          category, mpvCore->getString("scale")));
+    } else if (mpvCore->manualSuperResolution.has_value()) {
+        labelVideoSR->setText(fmt::format("Off [Manual · {}]", category));
+    } else if (mpvCore->superResolutionSkippedByResolution) {
+        labelVideoSR->setText(fmt::format("Off (High-res skipped, rule: {} [{}])",
+                                          srToName(mpvCore->autoResolvedSuperResolution), category));
     } else {
-        labelVideoSR->setText("Off");
+        labelVideoSR->setText(fmt::format("Off [Auto · {}]", category));
     }
-    if (MPVCore::INTERPOLATION) {
+    if (mpvCore->effectiveInterpolation != FrameInterpolationType::DISABLE) {
         double dispFps = mpvCore->getDouble("display-fps");
         if (dispFps <= 0) dispFps = mpvCore->getDouble("display-fps-override");
-        labelVideoInterp->setText(fmt::format("{} ({:.1f}Hz)", mpvCore->getString("tscale"), dispFps));
+        std::string origin = mpvCore->manualInterpolation.has_value() ? "Manual" : "Auto";
+        labelVideoInterp->setText(
+            fmt::format("{} [{} · {}] ({:.1f}Hz)", mpvCore->getString("tscale"), origin, category, dispFps));
+    } else if (mpvCore->manualInterpolation.has_value()) {
+        labelVideoInterp->setText(fmt::format("Off [Manual · {}]", category));
     } else {
-        labelVideoInterp->setText("Off");
+        labelVideoInterp->setText(fmt::format("Off [Auto · {}]", category));
     }
 
     // audio

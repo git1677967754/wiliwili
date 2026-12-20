@@ -57,6 +57,12 @@ typedef enum MpvEventEnum {
      * 视频播放页会订阅此事件，用来在播放器重置后重新设置播放链接
      */
      RESTART,
+
+    /**
+     * 画质增强（超分辨率/插帧）运行状态变化时触发此事件
+     * OSD 按钮和播放设置面板会订阅此事件以刷新状态
+     */
+    ENHANCE_STATE_CHANGE,
 } MpvEventEnum;
 
 typedef brls::Event<MpvEventEnum> MPVEvent;

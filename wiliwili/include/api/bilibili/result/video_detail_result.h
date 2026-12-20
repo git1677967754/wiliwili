@@ -313,8 +313,10 @@ public:
     std::string bvid;
     uint64_t aid;
     int videos;         // 视频数量
-    int tid;            //分类ID
-    int tname;          //分类名称
+    int tid = 0;        //分类ID
+    std::string tname;  //分类名称
+    int tid_v2 = 0;     //V2 分类ID
+    std::string tname_v2;  //V2 分类名称
     int copyright;      //版权声明, 1: 有版权 2: 无版权
     std::string pic;    //封面图
     std::string title;  //标题
@@ -346,6 +348,18 @@ inline void from_json(const nlohmann::json& nlohmann_json_j, VideoDetailResult& 
         nlohmann_json_j.at("redirect_url").get_to(nlohmann_json_t.redirect_url);
     } else {
         nlohmann_json_t.redirect_url = "";
+    }
+    if (nlohmann_json_j.contains("tid") && nlohmann_json_j.at("tid").is_number()) {
+        nlohmann_json_t.tid = nlohmann_json_j.at("tid").get<int>();
+    }
+    if (nlohmann_json_j.contains("tname") && nlohmann_json_j.at("tname").is_string()) {
+        nlohmann_json_j.at("tname").get_to(nlohmann_json_t.tname);
+    }
+    if (nlohmann_json_j.contains("tid_v2") && nlohmann_json_j.at("tid_v2").is_number()) {
+        nlohmann_json_t.tid_v2 = nlohmann_json_j.at("tid_v2").get<int>();
+    }
+    if (nlohmann_json_j.contains("tname_v2") && nlohmann_json_j.at("tname_v2").is_string()) {
+        nlohmann_json_j.at("tname_v2").get_to(nlohmann_json_t.tname_v2);
     }
     NLOHMANN_JSON_EXPAND(
         NLOHMANN_JSON_PASTE(NLOHMANN_JSON_FROM, bvid, aid, owner, title, pic, desc, pubdate, stat, rights, copyright));

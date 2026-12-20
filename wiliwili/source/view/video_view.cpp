@@ -434,6 +434,33 @@ VideoView::VideoView() {
     this->btnCastIcon->getParent()->addGestureRecognizer(
         new brls::TapGestureRecognizer(this->btnCastIcon->getParent()));
 
+    /// 单次画质增强切换按钮（仅对当前视频生效）
+#if defined(MPV_SW_RENDER) || defined(BOREALIS_USE_GXM) || defined(BOREALIS_USE_DEKO3D) || defined(PS4)
+    this->btnSrBox->setVisibility(brls::Visibility::GONE);
+    this->btnInterpBox->setVisibility(brls::Visibility::GONE);
+    this->btnCastIcon->setCustomNavigationRoute(brls::FocusDirection::LEFT, this->btnCastIcon);
+#else
+    auto srClick = [this](...) {
+        this->showOSD(true);
+        VideoView::showSuperResolutionPicker([this]() { this->refreshEnhanceButtons(); });
+        return true;
+    };
+    this->btnSrBox->registerClickAction(srClick);
+    this->btnSrBox->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnSrBox));
+    this->btnSrLabel->registerClickAction(srClick);
+
+    auto interpClick = [this](...) {
+        this->showOSD(true);
+        VideoView::showInterpolationPicker([this]() { this->refreshEnhanceButtons(); });
+        return true;
+    };
+    this->btnInterpBox->registerClickAction(interpClick);
+    this->btnInterpBox->addGestureRecognizer(new brls::TapGestureRecognizer(this->btnInterpBox));
+    this->btnInterpLabel->registerClickAction(interpClick);
+
+    this->refreshEnhanceButtons();
+#endif
+
     /// OSD 锁定按钮
     this->osdLockBox->registerClickAction([this](...) {
         this->toggleOSDLock();
@@ -995,6 +1022,124 @@ void VideoView::showSpeedList() {
     });
 }
 
+void VideoView::showSuperResolutionPicker(std::function<void()> onDone) {
+    auto& mpv    = MPVCore::instance();
+    auto allSr   = srAllTypes();
+    std::string category =
+        mpv.enhanceCategoryLabel.empty() ? "wiliwili/player/setting/enhance/fallback_label"_i18n : mpv.enhanceCategoryLabel;
+    std::string title = fmt::format(fmt::runtime("wiliwili/player/setting/enhance/picker_sr_title"_i18n), category);
+
+    std::string autoText;
+    if (mpv.superResolutionSkippedByResolution) {
+        autoText = fmt::format(fmt::runtime("wiliwili/player/setting/enhance/auto_skipped_fmt"_i18n),
+                               srLabel(mpv.autoResolvedSuperResolution));
+    } else {
+        autoText = fmt::format(fmt::runtime("wiliwili/player/setting/enhance/auto_fmt"_i18n),
+                               srLabel(mpv.autoResolvedSuperResolution));
+    }
+
+    std::vector<std::string> options;
+    options.reserve(allSr.size() + 1);
+    options.push_back(autoText);
+    for (auto type : allSr) {
+        options.push_back(srLabel(type));
+    }
+
+    int selectedIdx = 0;
+    if (mpv.manualSuperResolution.has_value()) {
+        for (size_t i = 0; i < allSr.size(); ++i) {
+            if (allSr[i] == *mpv.manualSuperResolution) {
+                selectedIdx = static_cast<int>(i + 1);
+                break;
+            }
+        }
+    }
+
+    BaseDropdown::text(
+        title, options,
+        [allSr, onDone](int selected) {
+            if (selected <= 0) {
+                MPVCore::instance().resetSuperResolutionToAuto(true);
+            } else if (static_cast<size_t>(selected - 1) < allSr.size()) {
+                MPVCore::instance().setManualSuperResolution(allSr[selected - 1], true);
+            }
+            if (onDone) onDone();
+        },
+        selectedIdx, "wiliwili/player/setting/enhance/one_time_hint"_i18n);
+}
+
+void VideoView::showInterpolationPicker(std::function<void()> onDone) {
+    auto& mpv    = MPVCore::instance();
+    auto allInt  = interpAllTypes();
+    std::string category =
+        mpv.enhanceCategoryLabel.empty() ? "wiliwili/player/setting/enhance/fallback_label"_i18n : mpv.enhanceCategoryLabel;
+    std::string title =
+        fmt::format(fmt::runtime("wiliwili/player/setting/enhance/picker_interp_title"_i18n), category);
+
+    std::vector<std::string> options;
+    options.reserve(allInt.size() + 1);
+    options.push_back(fmt::format(fmt::runtime("wiliwili/player/setting/enhance/auto_fmt"_i18n),
+                                  interpLabel(mpv.autoResolvedInterpolation)));
+    for (auto type : allInt) {
+        options.push_back(interpLabel(type));
+    }
+
+    int selectedIdx = 0;
+    if (mpv.manualInterpolation.has_value()) {
+        for (size_t i = 0; i < allInt.size(); ++i) {
+            if (allInt[i] == *mpv.manualInterpolation) {
+                selectedIdx = static_cast<int>(i + 1);
+                break;
+            }
+        }
+    }
+
+    BaseDropdown::text(
+        title, options,
+        [allInt, onDone](int selected) {
+            if (selected <= 0) {
+                MPVCore::instance().resetInterpolationToAuto(true);
+            } else if (static_cast<size_t>(selected - 1) < allInt.size()) {
+                MPVCore::instance().setManualInterpolation(allInt[selected - 1], true);
+            }
+            if (onDone) onDone();
+        },
+        selectedIdx, "wiliwili/player/setting/enhance/one_time_hint"_i18n);
+}
+
+void VideoView::refreshEnhanceButtons() {
+#if defined(MPV_SW_RENDER) || defined(BOREALIS_USE_GXM) || defined(BOREALIS_USE_DEKO3D) || defined(PS4)
+    return;
+#else
+    auto& mpv  = MPVCore::instance();
+    auto theme = brls::Application::getTheme();
+
+    std::string srBase = "wiliwili/player/setting/enhance/osd_sr"_i18n;
+    if (mpv.effectiveSuperResolution != SuperResolutionType::DISABLE) {
+        btnSrLabel->setText(srBase + "·" + srShortTag(mpv.effectiveSuperResolution));
+        btnSrLabel->setTextColor(theme.getColor("color/bilibili"));
+    } else if (mpv.manualSuperResolution.has_value() && *mpv.manualSuperResolution == SuperResolutionType::DISABLE) {
+        btnSrLabel->setText(srBase + "·" + "wiliwili/player/setting/enhance/osd_off_short"_i18n);
+        btnSrLabel->setTextColor(nvgRGB(0xBB, 0xBB, 0xBB));
+    } else {
+        btnSrLabel->setText(srBase);
+        btnSrLabel->setTextColor(nvgRGB(0xFF, 0xFF, 0xFF));
+    }
+
+    std::string interpBase = "wiliwili/player/setting/enhance/osd_interp"_i18n;
+    if (mpv.effectiveInterpolation != FrameInterpolationType::DISABLE) {
+        btnInterpLabel->setText(interpBase + "·" + "wiliwili/player/setting/enhance/osd_on_short"_i18n);
+        btnInterpLabel->setTextColor(theme.getColor("color/bilibili"));
+    } else if (mpv.manualInterpolation.has_value() && *mpv.manualInterpolation == FrameInterpolationType::DISABLE) {
+        btnInterpLabel->setText(interpBase + "·" + "wiliwili/player/setting/enhance/osd_off_short"_i18n);
+        btnInterpLabel->setTextColor(nvgRGB(0xBB, 0xBB, 0xBB));
+    } else {
+        btnInterpLabel->setText(interpBase);
+        btnInterpLabel->setTextColor(nvgRGB(0xFF, 0xFF, 0xFF));
+    }
+#endif
+}
+
 void VideoView::showPlayerSetting() const {
     auto setting = new PlayerSetting();
 
@@ -1055,6 +1200,8 @@ void VideoView::hideDanmakuButton() {
 void VideoView::hideDLNAButton() {
     btnCastIcon->setVisibility(brls::Visibility::GONE);
     btnCastIcon->getParent()->setVisibility(brls::Visibility::GONE);
+    btnInterpLabel->setCustomNavigationRoute(brls::FocusDirection::RIGHT, btnSettingIcon);
+    btnSettingIcon->setCustomNavigationRoute(brls::FocusDirection::LEFT, btnInterpLabel);
 }
 
 void VideoView::hideVideoQualityButton() {
@@ -1261,6 +1408,7 @@ void VideoView::setFullScreen(bool fs) {
         video->setLastPlayedPosition(lastPlayedPosition);
         video->osdSlider->setClipPoint(osdSlider->getClipPoint());
         video->refreshToggleIcon();
+        video->refreshEnhanceButtons();
         video->setHighlightProgress(highlightData);
         if (this->isLiveMode) video->setLiveMode();
         video->setCustomToggleAction(customToggleAction);
@@ -1338,6 +1486,7 @@ void VideoView::setFullScreen(bool fs) {
                         video->refreshToggleIcon();
                         video->setHighlightProgress(highlightData);
                         video->refreshDanmakuIcon();
+                        video->refreshEnhanceButtons();
                         video->setQuality(this->getQuality());
                         video->videoSpeed->setText(this->videoSpeed->getFullText());
                         DanmakuCore::instance().refresh();
@@ -1373,6 +1522,7 @@ void VideoView::setFullScreen(bool fs) {
                             video->registerMpvEvent();
                             video->refreshToggleIcon();
                             video->refreshDanmakuIcon();
+                            video->refreshEnhanceButtons();
                             video->setQuality(this->getQuality());
 
                             // 同步播放/暂停状态
@@ -1618,6 +1768,9 @@ void VideoView::registerMpvEvent() {
                 break;
             case MpvEventEnum::VIDEO_UNMUTE:
                 this->btnVolumeIcon->setImageFromSVGRes("svg/bpx-svg-sprite-volume.svg");
+                break;
+            case MpvEventEnum::ENHANCE_STATE_CHANGE:
+                this->refreshEnhanceButtons();
                 break;
             case MpvEventEnum::RESET:
                 // 重置进度条标记点

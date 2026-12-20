@@ -103,6 +103,12 @@ public:
 
     static void showSpeedList();
 
+    static void showSuperResolutionPicker(std::function<void()> onDone = nullptr);
+
+    static void showInterpolationPicker(std::function<void()> onDone = nullptr);
+
+    void refreshEnhanceButtons();
+
     void showPlayerSetting() const;
 
     void showLoading();
@@ -340,6 +346,10 @@ private:
     BRLS_BIND(SVGImage, btnDanmakuSettingIcon, "video/osd/danmaku/setting/icon");
     BRLS_BIND(SVGImage, btnSettingIcon, "video/osd/setting/icon");
     BRLS_BIND(SVGImage, btnCastIcon, "video/osd/cast/icon");
+    BRLS_BIND(brls::Box, btnSrBox, "video/osd/sr/box");
+    BRLS_BIND(brls::Label, btnSrLabel, "video/osd/sr");
+    BRLS_BIND(brls::Box, btnInterpBox, "video/osd/interp/box");
+    BRLS_BIND(brls::Label, btnInterpLabel, "video/osd/interp");
     BRLS_BIND(brls::Label, hintLabel, "video/osd/hint/label");
     BRLS_BIND(brls::Box, hintBox, "video/osd/hint/box");
     BRLS_BIND(VideoProfile, videoProfile, "video/profile");

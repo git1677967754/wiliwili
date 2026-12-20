@@ -366,7 +366,7 @@ void MPVCore::init() {
     if (HARDWARE_DEC) {
         bool needCopy = MPVCore::VIDEO_MIRROR;
 #ifdef BOREALIS_USE_D3D11
-        needCopy = needCopy || MPVCore::SUPER_RESOLUTION || !currentShader.empty();
+        needCopy = needCopy || effectiveSuperResolution != SuperResolutionType::DISABLE || !currentShader.empty();
 #endif
         std::string hwdec = needCopy ? "auto-copy" : PLAYER_HWDEC_METHOD;
         mpvSetOptionString(mpv, "hwdec", hwdec.c_str());
@@ -431,6 +431,8 @@ void MPVCore::init() {
     check_error(mpvObserveProperty(mpv, 19, "saturation", MPV_FORMAT_DOUBLE));
     check_error(mpvObserveProperty(mpv, 20, "gamma", MPV_FORMAT_DOUBLE));
     check_error(mpvObserveProperty(mpv, 21, "hue", MPV_FORMAT_DOUBLE));
+    check_error(mpvObserveProperty(mpv, 22, "video-params/w", MPV_FORMAT_INT64));
+    check_error(mpvObserveProperty(mpv, 23, "video-params/h", MPV_FORMAT_INT64));
 
     // init renderer params
 #ifdef MPV_SW_RENDER
@@ -547,12 +549,8 @@ void MPVCore::init() {
 
     this->initializeVideo();
 
-    if (MPVCore::SUPER_RESOLUTION) {
-        this->applySuperResolution();
-    }
-    if (MPVCore::INTERPOLATION) {
-        this->applyInterpolation();
-    }
+    resetAppliedEnhanceCache();
+    applyEnhanceConfig(true);
 }
 
 #ifdef MPV_BUNDLE_DLL
@@ -1176,6 +1174,24 @@ void MPVCore::eventMainLoop() {
                     case 21:
                         if (data) video_hue = *(double *)data;
                         break;
+                    case 22:
+                        if (data) {
+                            observedVideoWidth = *(int64_t *)data;
+                            if (observedVideoWidth > 0 && observedVideoHeight > 0) {
+                                updateEnhanceSourceResolution(static_cast<int>(observedVideoWidth),
+                                                              static_cast<int>(observedVideoHeight));
+                            }
+                        }
+                        break;
+                    case 23:
+                        if (data) {
+                            observedVideoHeight = *(int64_t *)data;
+                            if (observedVideoWidth > 0 && observedVideoHeight > 0) {
+                                updateEnhanceSourceResolution(static_cast<int>(observedVideoWidth),
+                                                              static_cast<int>(observedVideoHeight));
+                            }
+                        }
+                        break;
                     default:
                         break;
                 }
@@ -1289,7 +1305,7 @@ void MPVCore::updateHwdecMode() {
     if (!mpv || !MPVCore::HARDWARE_DEC) return;
     bool needCopy = MPVCore::VIDEO_MIRROR;
 #ifdef BOREALIS_USE_D3D11
-    needCopy = needCopy || MPVCore::SUPER_RESOLUTION || !currentShader.empty();
+    needCopy = needCopy || effectiveSuperResolution != SuperResolutionType::DISABLE || !currentShader.empty();
 #endif
     std::string hwdec = needCopy ? "auto-copy" : MPVCore::PLAYER_HWDEC_METHOD;
     command_async("set", "hwdec", hwdec);
@@ -1450,18 +1466,258 @@ void MPVCore::clearShader(bool showHint) {
 void MPVCore::applyShaders() {
     if (!mpv) return;
     std::vector<std::string> shaderLists;
-    if (MPVCore::SUPER_RESOLUTION) {
-        shaderLists.push_back(ShaderHelper::getBuiltinSuperResolutionShaders(MPVCore::SUPER_RESOLUTION_MODE));
+    if (effectiveSuperResolution != SuperResolutionType::DISABLE) {
+        shaderLists.push_back(ShaderHelper::getBuiltinSuperResolutionShaders(effectiveSuperResolution));
     }
     if (!currentShader.empty()) {
         shaderLists.push_back(currentShader);
     }
-    std::string combined = ShaderHelper::joinShaders(shaderLists);
+    lastAppliedCustomShader = currentShader;
+    std::string combined    = ShaderHelper::joinShaders(shaderLists);
     if (combined.empty()) {
         command_async("no-osd", "change-list", "glsl-shaders", "clr", "");
     } else {
         command_async("no-osd", "change-list", "glsl-shaders", "set", combined);
     }
+}
+
+std::pair<int, int> MPVCore::getDisplayResolution() const {
+    int width  = 0;
+    int height = 0;
+#if defined(_WIN32)
+    DEVMODEW dm{};
+    dm.dmSize = sizeof(dm);
+    if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &dm) && dm.dmPelsWidth > 0 && dm.dmPelsHeight > 0) {
+        width  = static_cast<int>(dm.dmPelsWidth);
+        height = static_cast<int>(dm.dmPelsHeight);
+    }
+#elif defined(BOREALIS_USE_OPENGL) && !defined(__PSV__) && !defined(PS4)
+#ifdef __SDL2__
+    SDL_DisplayMode dm{};
+    if (SDL_GetCurrentDisplayMode(0, &dm) == 0 && dm.w > 0 && dm.h > 0) {
+        width  = dm.w;
+        height = dm.h;
+    }
+#else
+    int count              = 0;
+    GLFWmonitor **monitors = glfwGetMonitors(&count);
+    GLFWmonitor *monitor   = nullptr;
+    int idx                = brls::Application::getPlatform()->getVideoContext()->getCurrentMonitorIndex();
+    if (monitors && idx >= 0 && idx < count) {
+        monitor = monitors[idx];
+    } else {
+        monitor = glfwGetPrimaryMonitor();
+    }
+    if (monitor) {
+        const GLFWvidmode *mode = glfwGetVideoMode(monitor);
+        if (mode && mode->width > 0 && mode->height > 0) {
+            width  = mode->width;
+            height = mode->height;
+        }
+    }
+#endif
+#endif
+    return {width, height};
+}
+
+double MPVCore::resolveInterpolationTargetFps() const {
+    int configured = ProgramConfig::instance().getInterpolationTargetFps();
+    if (configured > 0) {
+        return static_cast<double>(configured);
+    }
+    return getDisplayRefreshRate();
+}
+
+void MPVCore::resetAppliedEnhanceCache() {
+    lastAppliedSr.reset();
+    lastAppliedCustomShader.clear();
+    lastAppliedInterp.reset();
+    lastAppliedTargetFps = -1.0;
+}
+
+void MPVCore::prepareEnhanceForMedia(const std::string &mediaKey, const EnhanceMediaMetadata &meta) {
+    bool isNewMedia = enhanceMediaKey != mediaKey;
+    enhanceMediaKey = mediaKey;
+    if (isNewMedia) {
+        manualSuperResolution.reset();
+        manualInterpolation.reset();
+        superResolutionSkippedByResolution = false;
+        enhanceSourceWidth                 = 0;
+        enhanceSourceHeight                = 0;
+        observedVideoWidth                 = 0;
+        observedVideoHeight                = 0;
+        enhanceMediaMeta                   = meta;
+    } else {
+        enhanceMediaMeta.isLive = meta.isLive;
+        if (meta.pgcType.has_value()) enhanceMediaMeta.pgcType = meta.pgcType;
+        if (meta.tid.has_value()) enhanceMediaMeta.tid = meta.tid;
+        if (!meta.tname.empty()) enhanceMediaMeta.tname = meta.tname;
+        if (meta.tidV2.has_value()) enhanceMediaMeta.tidV2 = meta.tidV2;
+        if (!meta.tnameV2.empty()) enhanceMediaMeta.tnameV2 = meta.tnameV2;
+        if (meta.liveParentAreaId.has_value()) enhanceMediaMeta.liveParentAreaId = meta.liveParentAreaId;
+        if (meta.liveAreaId.has_value()) enhanceMediaMeta.liveAreaId = meta.liveAreaId;
+    }
+    applyEnhanceConfig();
+}
+
+void MPVCore::updateEnhanceMetadata(std::optional<int> liveParentAreaId, std::optional<int> liveAreaId) {
+    bool changed = false;
+    if (liveParentAreaId.has_value() && liveParentAreaId != enhanceMediaMeta.liveParentAreaId) {
+        enhanceMediaMeta.liveParentAreaId = liveParentAreaId;
+        changed                           = true;
+    }
+    if (liveAreaId.has_value() && liveAreaId != enhanceMediaMeta.liveAreaId) {
+        enhanceMediaMeta.liveAreaId = liveAreaId;
+        changed                     = true;
+    }
+    if (changed) {
+        applyEnhanceConfig();
+    }
+}
+
+void MPVCore::updateEnhanceSourceResolution(int width, int height) {
+    if (width <= 0 || height <= 0) return;
+    if (width == enhanceSourceWidth && height == enhanceSourceHeight) return;
+    enhanceSourceWidth  = width;
+    enhanceSourceHeight = height;
+    applyEnhanceConfig();
+}
+
+void MPVCore::clearEnhanceMedia() {
+    enhanceMediaKey.clear();
+    enhanceMediaMeta                   = EnhanceMediaMetadata{};
+    manualSuperResolution.reset();
+    manualInterpolation.reset();
+    enhanceSourceWidth                 = 0;
+    enhanceSourceHeight                = 0;
+    observedVideoWidth                 = 0;
+    observedVideoHeight                = 0;
+    superResolutionSkippedByResolution = false;
+    enhanceCategoryLabel.clear();
+    applyEnhanceConfig();
+}
+
+void MPVCore::setManualSuperResolution(SuperResolutionType type, bool showHint) {
+    manualSuperResolution = type;
+    applyEnhanceConfig(false, true, false);
+    if (showHint) {
+        using namespace brls::literals;
+        if (type == SuperResolutionType::DISABLE) {
+            brls::Application::notify("wiliwili/player/setting/enhance/sr_off"_i18n);
+        } else {
+            brls::Application::notify(
+                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/sr_manual_on"_i18n), srLabel(type)));
+        }
+    }
+}
+
+void MPVCore::resetSuperResolutionToAuto(bool showHint) {
+    manualSuperResolution.reset();
+    applyEnhanceConfig(false, true, false);
+    if (showHint) {
+        using namespace brls::literals;
+        if (superResolutionSkippedByResolution) {
+            brls::Application::notify(fmt::format(fmt::runtime("wiliwili/player/setting/enhance/sr_auto_skipped"_i18n),
+                                                  srLabel(autoResolvedSuperResolution)));
+        } else {
+            brls::Application::notify(fmt::format(fmt::runtime("wiliwili/player/setting/enhance/sr_auto_restored"_i18n),
+                                                  srLabel(effectiveSuperResolution)));
+        }
+    }
+}
+
+void MPVCore::setManualInterpolation(FrameInterpolationType type, bool showHint) {
+    manualInterpolation = type;
+    applyEnhanceConfig(false, false, true);
+    if (showHint) {
+        using namespace brls::literals;
+        if (type == FrameInterpolationType::DISABLE) {
+            brls::Application::notify("wiliwili/player/setting/enhance/interp_off"_i18n);
+        } else {
+            brls::Application::notify(
+                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/interp_manual_on"_i18n), interpLabel(type)));
+        }
+    }
+}
+
+void MPVCore::resetInterpolationToAuto(bool showHint) {
+    manualInterpolation.reset();
+    applyEnhanceConfig(false, false, true);
+    if (showHint) {
+        using namespace brls::literals;
+        brls::Application::notify(fmt::format(fmt::runtime("wiliwili/player/setting/enhance/interp_auto_restored"_i18n),
+                                              interpLabel(effectiveInterpolation)));
+    }
+}
+
+void MPVCore::applyEnhanceConfig(bool force, bool forceSr, bool forceInterp) {
+#if defined(MPV_SW_RENDER) || defined(BOREALIS_USE_GXM) || defined(BOREALIS_USE_DEKO3D) || defined(PS4)
+    return;
+#else
+    auto &conf        = ProgramConfig::instance();
+    auto &ruleManager = EnhanceRuleManager::instance();
+    ruleManager.ensureLoaded();
+
+    MPVCore::SUPER_RESOLUTION = conf.getBoolOption(SettingItem::PLAYER_SUPER_RESOLUTION);
+    MPVCore::INTERPOLATION    = conf.getBoolOption(SettingItem::PLAYER_INTERPOLATION);
+
+    if (enhanceMediaKey.empty()) {
+        enhanceCategoryLabel.clear();
+        autoResolvedSuperResolution        = SuperResolutionType::DISABLE;
+        autoResolvedInterpolation          = FrameInterpolationType::DISABLE;
+        superResolutionSkippedByResolution = false;
+        effectiveSuperResolution           = SuperResolutionType::DISABLE;
+        effectiveInterpolation             = FrameInterpolationType::DISABLE;
+    } else {
+        auto resolved = ruleManager.resolve(
+            enhanceMediaMeta, MPVCore::SUPER_RESOLUTION, MPVCore::INTERPOLATION, conf.getSuperResolutionZoneMap(),
+            conf.getInterpolationZoneMap(), conf.getSuperResolutionFallback(), conf.getInterpolationFallback());
+
+        enhanceCategoryLabel        = resolved.categoryLabel;
+        autoResolvedSuperResolution = resolved.superResolution;
+        autoResolvedInterpolation   = resolved.interpolation;
+
+        auto [dispW, dispH] = getDisplayResolution();
+        int maxEdge         = conf.getSuperResolutionMaxSourceEdge();
+        bool skippedByRes   = !manualSuperResolution.has_value() &&
+                              resolved.superResolution != SuperResolutionType::DISABLE &&
+                              EnhanceRuleManager::shouldSkipSuperResolutionForResolution(
+                                  enhanceSourceWidth, enhanceSourceHeight, maxEdge, dispW, dispH);
+        superResolutionSkippedByResolution = skippedByRes;
+
+        effectiveSuperResolution = manualSuperResolution.has_value()
+                                       ? *manualSuperResolution
+                                       : (skippedByRes ? SuperResolutionType::DISABLE : resolved.superResolution);
+        effectiveInterpolation =
+            manualInterpolation.has_value() ? *manualInterpolation : resolved.interpolation;
+    }
+
+    if (!mpv) {
+        mpvCoreEvent.fire(MpvEventEnum::ENHANCE_STATE_CHANGE);
+        return;
+    }
+
+    const bool srChanged = force || forceSr || !lastAppliedSr.has_value() ||
+                           *lastAppliedSr != effectiveSuperResolution ||
+                           currentShader != lastAppliedCustomShader;
+    if (srChanged) {
+        applySuperResolution();
+        lastAppliedSr = effectiveSuperResolution;
+    }
+
+    const double targetFps =
+        effectiveInterpolation != FrameInterpolationType::DISABLE ? resolveInterpolationTargetFps() : 0.0;
+    const bool interpChanged =
+        force || forceInterp || !lastAppliedInterp.has_value() || *lastAppliedInterp != effectiveInterpolation ||
+        (effectiveInterpolation != FrameInterpolationType::DISABLE && std::abs(targetFps - lastAppliedTargetFps) > 0.05);
+    if (interpChanged) {
+        applyInterpolation();
+        lastAppliedInterp    = effectiveInterpolation;
+        lastAppliedTargetFps = targetFps;
+    }
+
+    mpvCoreEvent.fire(MpvEventEnum::ENHANCE_STATE_CHANGE);
+#endif
 }
 
 double MPVCore::getDisplayRefreshRate() const {
@@ -1517,8 +1773,9 @@ void MPVCore::applySuperResolution() {
 #else
     if (!mpv) return;
     applyShaders();
-    if (MPVCore::SUPER_RESOLUTION) {
-        brls::Logger::info("MPV super resolution ON: mode={}", MPVCore::SUPER_RESOLUTION_MODE);
+    if (effectiveSuperResolution != SuperResolutionType::DISABLE) {
+        brls::Logger::info("MPV super resolution ON: preset={} (manual={} category='{}')",
+                           srToName(effectiveSuperResolution), manualSuperResolution.has_value(), enhanceCategoryLabel);
         command_async("set", "scale", "ewa_lanczossharp");
         command_async("set", "cscale", "spline36");
         command_async("set", "dscale", "mitchell");
@@ -1527,7 +1784,8 @@ void MPVCore::applySuperResolution() {
         command_async("set", "linear-downscaling", "yes");
         command_async("set", "sigmoid-upscaling", "yes");
     } else {
-        brls::Logger::info("MPV super resolution OFF (normal mode)");
+        brls::Logger::info("MPV super resolution OFF (normal mode, skippedByRes={})",
+                           superResolutionSkippedByResolution);
         if (MPVCore::LOW_QUALITY) {
             command_async("set", "scale", "bilinear");
             command_async("set", "cscale", "bilinear");
@@ -1558,13 +1816,11 @@ void MPVCore::applyInterpolation() {
     return;
 #else
     if (!mpv) return;
-    if (MPVCore::INTERPOLATION) {
-        double targetFps   = getDisplayRefreshRate();
-        std::string tscale = MPVCore::INTERPOLATION_MODE;
-        if (tscale != "mitchell" && tscale != "oversample" && tscale != "bicubic") {
-            tscale = "mitchell";
-        }
-        brls::Logger::info("MPV interpolation ON: tscale={}, display-fps-override={}", tscale, targetFps);
+    const std::string tscale = interpToTscale(effectiveInterpolation);
+    if (effectiveInterpolation != FrameInterpolationType::DISABLE && !tscale.empty()) {
+        double targetFps = resolveInterpolationTargetFps();
+        brls::Logger::info("MPV interpolation ON: tscale={}, display-fps-override={} (manual={} category='{}')",
+                           tscale, targetFps, manualInterpolation.has_value(), enhanceCategoryLabel);
         command_async("set", "display-fps-override", targetFps);
         command_async("set", "video-sync", "display-resample");
         command_async("set", "tscale", tscale);
@@ -1584,12 +1840,12 @@ void MPVCore::applyInterpolation() {
 
 void MPVCore::setSuperResolution(bool value, bool showHint) {
     MPVCore::SUPER_RESOLUTION = value;
-    applySuperResolution();
+    applyEnhanceConfig(false, true, false);
     if (showHint) {
         using namespace brls::literals;
         if (value) {
-            brls::Application::notify(
-                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/sr_on"_i18n), MPVCore::SUPER_RESOLUTION_MODE));
+            brls::Application::notify(fmt::format(fmt::runtime("wiliwili/player/setting/enhance/sr_on"_i18n),
+                                                  srLabel(effectiveSuperResolution)));
         } else {
             brls::Application::notify("wiliwili/player/setting/enhance/sr_off"_i18n);
         }
@@ -1598,24 +1854,20 @@ void MPVCore::setSuperResolution(bool value, bool showHint) {
 
 void MPVCore::setSuperResolutionMode(const std::string &mode, bool showHint) {
     MPVCore::SUPER_RESOLUTION_MODE = mode;
-    if (MPVCore::SUPER_RESOLUTION) {
-        applySuperResolution();
-        if (showHint) {
-            using namespace brls::literals;
-            brls::Application::notify(
-                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/sr_on"_i18n), MPVCore::SUPER_RESOLUTION_MODE));
-        }
+    auto parsed                    = srFromName(mode);
+    if (parsed.has_value()) {
+        setManualSuperResolution(*parsed, showHint);
     }
 }
 
 void MPVCore::setInterpolation(bool value, bool showHint) {
     MPVCore::INTERPOLATION = value;
-    applyInterpolation();
+    applyEnhanceConfig(false, false, true);
     if (showHint) {
         using namespace brls::literals;
         if (value) {
-            brls::Application::notify(
-                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/interp_on"_i18n), MPVCore::INTERPOLATION_MODE));
+            brls::Application::notify(fmt::format(fmt::runtime("wiliwili/player/setting/enhance/interp_on"_i18n),
+                                                  interpLabel(effectiveInterpolation)));
         } else {
             brls::Application::notify("wiliwili/player/setting/enhance/interp_off"_i18n);
         }
@@ -1624,13 +1876,9 @@ void MPVCore::setInterpolation(bool value, bool showHint) {
 
 void MPVCore::setInterpolationMode(const std::string &mode, bool showHint) {
     MPVCore::INTERPOLATION_MODE = mode;
-    if (MPVCore::INTERPOLATION) {
-        applyInterpolation();
-        if (showHint) {
-            using namespace brls::literals;
-            brls::Application::notify(
-                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/interp_on"_i18n), MPVCore::INTERPOLATION_MODE));
-        }
+    auto parsed                 = interpFromName(mode);
+    if (parsed.has_value()) {
+        setManualInterpolation(*parsed, showHint);
     }
 }
 

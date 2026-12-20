@@ -1,0 +1,53 @@
+<brls:Box
+        width="auto"
+        height="auto"
+        justifyContent="flexEnd"
+        backgroundColor="@theme/brls/backdrop">
+
+    <brls:Box
+            id="enhance_zone/cancel"
+            height="100%"
+            hideClickAnimation="true"
+            grow="1"/>
+
+    <brls:Box
+            width="500"
+            height="100%"
+            axis="column"
+            backgroundColor="@theme/brls/background">
+
+        <brls:Label
+                id="enhance_zone/title"
+                height="24"
+                margin="20"
+                fontSize="24"
+                text="@i18n/wiliwili/player/setting/enhance/zones_title"/>
+
+        <ButtonClose
+                id="button/close"
+                focusable="true"
+                positionType="absolute"
+                positionTop="10"
+                positionRight="10"/>
+
+        <brls:ScrollingFrame
+                id="enhance_zone/scroll"
+                width="100%"
+                grow="1"
+                scrollingBehavior="centered">
+
+            <brls:Box
+                    id="enhance_zone/content"
+                    width="auto"
+                    height="auto"
+                    axis="column"
+                    paddingLeft="40"
+                    paddingRight="@style/brls/tab_frame/content_padding_sides"
+                    paddingBottom="@style/brls/tab_frame/content_padding_top_bottom"
+                    alignItems="stretch"/>
+
+        </brls:ScrollingFrame>
+
+    </brls:Box>
+
+</brls:Box>

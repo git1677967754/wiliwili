@@ -149,8 +149,16 @@ std::unordered_map<SettingItem, ProgramOption> ProgramConfig::SETTING_MAP = {
     {SettingItem::PLAYER_ASPECT, {"player_aspect", {"-1", "-2", "-3", "4:3", "16:9"}, {}, 0}},
     {SettingItem::PLAYER_SUPER_RESOLUTION_MODE,
      {"player_super_resolution_mode", {"fsr", "fsrcnnx", "anime4k"}, {}, 0}},
+    {SettingItem::PLAYER_SUPER_RESOLUTION_ZONE_MAP, {"player_super_resolution_zone_map", {}, {}, 0}},
+    {SettingItem::PLAYER_SUPER_RESOLUTION_FALLBACK,
+     {"player_super_resolution_fallback", {"disable", "efficiency", "quality", "fsrcnnx", "cas", "fsr"}, {}, 0}},
+    {SettingItem::PLAYER_SUPER_RESOLUTION_MAX_SOURCE_EDGE, {"player_super_resolution_max_source_edge", {}, {}, 0}},
     {SettingItem::PLAYER_INTERPOLATION_MODE,
      {"player_interpolation_mode", {"mitchell", "oversample", "bicubic"}, {}, 0}},
+    {SettingItem::PLAYER_INTERPOLATION_ZONE_MAP, {"player_interpolation_zone_map", {}, {}, 0}},
+    {SettingItem::PLAYER_INTERPOLATION_FALLBACK,
+     {"player_interpolation_fallback", {"disable", "oversample", "linear", "catmull_rom", "mitchell"}, {}, 1}},
+    {SettingItem::PLAYER_INTERPOLATION_TARGET_FPS, {"player_interpolation_target_fps", {}, {}, 0}},
     {SettingItem::HTTP_PROXY, {"http_proxy", {}, {}, 0}},
     {SettingItem::DANMAKU_STYLE_FONT, {"danmaku_style_font", {"stroke", "incline", "shadow", "pure"}, {}, 0}},
     {SettingItem::SHORTCUT_REFRESH, {"shortcut_refresh", {}, {}, 0}},
@@ -909,6 +917,111 @@ int ProgramConfig::getStringOptionIndex(SettingItem item) {
     return optionData.defaultOption;
 }
 
+std::map<std::string, SuperResolutionType> ProgramConfig::getSuperResolutionZoneMap() {
+    std::map<std::string, SuperResolutionType> result;
+    const auto& key = SETTING_MAP[SettingItem::PLAYER_SUPER_RESOLUTION_ZONE_MAP].key;
+    if (!setting.contains(key) || !setting.at(key).is_object()) return result;
+    for (auto it = setting.at(key).begin(); it != setting.at(key).end(); ++it) {
+        if (!it.value().is_string()) continue;
+        auto parsed = srFromName(it.value().get<std::string>());
+        if (parsed.has_value()) {
+            result[it.key()] = *parsed;
+        }
+    }
+    return result;
+}
+
+void ProgramConfig::setSuperResolutionZoneOverride(const std::string& categoryId, SuperResolutionType value,
+                                                   SuperResolutionType defaultValue) {
+    const auto& key = SETTING_MAP[SettingItem::PLAYER_SUPER_RESOLUTION_ZONE_MAP].key;
+    if (!setting.contains(key) || !setting.at(key).is_object()) {
+        setting[key] = nlohmann::json::object();
+    }
+    if (value == defaultValue) {
+        setting[key].erase(categoryId);
+    } else {
+        setting[key][categoryId] = srToName(value);
+    }
+    this->save();
+}
+
+SuperResolutionType ProgramConfig::getSuperResolutionFallback() {
+    std::string raw = getSettingItem(SettingItem::PLAYER_SUPER_RESOLUTION_FALLBACK, std::string{"disable"});
+    return srFromName(raw).value_or(SuperResolutionType::DISABLE);
+}
+
+void ProgramConfig::setSuperResolutionFallback(SuperResolutionType value) {
+    setSettingItem(SettingItem::PLAYER_SUPER_RESOLUTION_FALLBACK, srToName(value));
+}
+
+int ProgramConfig::getSuperResolutionMaxSourceEdge() {
+    return getSettingItem(SettingItem::PLAYER_SUPER_RESOLUTION_MAX_SOURCE_EDGE,
+                          EnhanceRuleManager::MAX_SOURCE_EDGE_SCREEN_ADAPTIVE);
+}
+
+void ProgramConfig::setSuperResolutionMaxSourceEdge(int value) {
+    setSettingItem(SettingItem::PLAYER_SUPER_RESOLUTION_MAX_SOURCE_EDGE, value);
+}
+
+void ProgramConfig::resetSuperResolutionConfig() {
+    setting.erase(SETTING_MAP[SettingItem::PLAYER_SUPER_RESOLUTION_ZONE_MAP].key);
+    setting.erase(SETTING_MAP[SettingItem::PLAYER_SUPER_RESOLUTION_FALLBACK].key);
+    setting.erase(SETTING_MAP[SettingItem::PLAYER_SUPER_RESOLUTION_MAX_SOURCE_EDGE].key);
+    this->save();
+}
+
+std::map<std::string, FrameInterpolationType> ProgramConfig::getInterpolationZoneMap() {
+    std::map<std::string, FrameInterpolationType> result;
+    const auto& key = SETTING_MAP[SettingItem::PLAYER_INTERPOLATION_ZONE_MAP].key;
+    if (!setting.contains(key) || !setting.at(key).is_object()) return result;
+    for (auto it = setting.at(key).begin(); it != setting.at(key).end(); ++it) {
+        if (!it.value().is_string()) continue;
+        auto parsed = interpFromName(it.value().get<std::string>());
+        if (parsed.has_value()) {
+            result[it.key()] = *parsed;
+        }
+    }
+    return result;
+}
+
+void ProgramConfig::setInterpolationZoneOverride(const std::string& categoryId, FrameInterpolationType value,
+                                                 FrameInterpolationType defaultValue) {
+    const auto& key = SETTING_MAP[SettingItem::PLAYER_INTERPOLATION_ZONE_MAP].key;
+    if (!setting.contains(key) || !setting.at(key).is_object()) {
+        setting[key] = nlohmann::json::object();
+    }
+    if (value == defaultValue) {
+        setting[key].erase(categoryId);
+    } else {
+        setting[key][categoryId] = interpToName(value);
+    }
+    this->save();
+}
+
+FrameInterpolationType ProgramConfig::getInterpolationFallback() {
+    std::string raw = getSettingItem(SettingItem::PLAYER_INTERPOLATION_FALLBACK, std::string{"oversample"});
+    return interpFromName(raw).value_or(FrameInterpolationType::OVERSAMPLE);
+}
+
+void ProgramConfig::setInterpolationFallback(FrameInterpolationType value) {
+    setSettingItem(SettingItem::PLAYER_INTERPOLATION_FALLBACK, interpToName(value));
+}
+
+int ProgramConfig::getInterpolationTargetFps() {
+    return getSettingItem(SettingItem::PLAYER_INTERPOLATION_TARGET_FPS, 0);
+}
+
+void ProgramConfig::setInterpolationTargetFps(int value) {
+    setSettingItem(SettingItem::PLAYER_INTERPOLATION_TARGET_FPS, value);
+}
+
+void ProgramConfig::resetInterpolationConfig() {
+    setting.erase(SETTING_MAP[SettingItem::PLAYER_INTERPOLATION_ZONE_MAP].key);
+    setting.erase(SETTING_MAP[SettingItem::PLAYER_INTERPOLATION_FALLBACK].key);
+    setting.erase(SETTING_MAP[SettingItem::PLAYER_INTERPOLATION_TARGET_FPS].key);
+    this->save();
+}
+
 void ProgramConfig::save() {
     const std::string path = this->getConfigDir() + "/wiliwili_config.json";
     // fs is defined in cpr/cpr.h
@@ -1080,6 +1193,9 @@ void ProgramConfig::init() {
 
     // load config from disk
     this->load();
+
+    // load enhance auto-matching rules (custom override or built-in defaults)
+    EnhanceRuleManager::instance().ensureLoaded();
 
     // init custom font path
     brls::FontLoader::USER_FONT_PATH = getConfigDir() + "/font.ttf";

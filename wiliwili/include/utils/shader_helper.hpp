@@ -101,6 +101,8 @@ inline void from_json(const nlohmann::json& nlohmann_json_j, ShaderPack& nlohman
     }
 }
 
+#include "utils/enhance_rule_manager.hpp"
+
 class ShaderHelper : public brls::Singleton<ShaderHelper> {
 public:
     ShaderHelper();
@@ -191,6 +193,8 @@ public:
     void load();
 
     void save();
+
+    static std::string getBuiltinSuperResolutionShaders(SuperResolutionType type);
 
     static std::string getBuiltinSuperResolutionShaders(const std::string& mode);
 

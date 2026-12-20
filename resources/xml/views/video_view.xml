@@ -16,7 +16,7 @@
                 id="video/osd/title"
                 height="100%"
                 marginLeft="20"
-                marginRight="120"
+                marginRight="320"
                 singleLine="true"
                 textColor="#FFFFFF"/>
         <brls:Box
@@ -38,51 +38,101 @@
         </brls:Box>
         <brls:Box
                 wireframe="false"
-                id="video/osd/cast"
-                hideClickAnimation="true"
-                positionType="absolute"
-                positionRight="60"
-                positionTop="10"
-                alignItems="center"
-                justifyContent="center"
-                height="60"
-                width="60">
-            <SVGImage
-                    id="video/osd/cast/icon"
-                    focusable="true"
-                    focusUp="video/osd/cast/icon"
-                    focusLeft="video/osd/cast/icon"
-                    focusRight="video/osd/setting/icon"
-                    focusDown="video/osd/lock/box"
-                    hideHighlightBackground="true"
-                    highlightCornerRadius="30"
-                    height="30"
-                    width="30"
-                    SVG="@res/svg/bpx-svg-sprite-cast.svg"/>
-        </brls:Box>
-        <brls:Box
-                wireframe="false"
-                id="video/osd/setting"
-                hideClickAnimation="true"
+                id="video/osd/top/right"
                 positionType="absolute"
                 positionRight="10"
                 positionTop="10"
-                alignItems="center"
-                justifyContent="center"
                 height="60"
-                width="60">
-            <SVGImage
-                    id="video/osd/setting/icon"
-                    focusable="true"
-                    focusUp="video/osd/setting/icon"
-                    focusLeft="video/osd/cast/icon"
-                    focusRight="video/osd/setting/icon"
-                    focusDown="video/osd/lock/box"
-                    hideHighlightBackground="true"
-                    highlightCornerRadius="30"
-                    height="30"
-                    width="30"
-                    SVG="@res/svg/bpx-svg-sprite-setting.svg"/>
+                axis="row"
+                alignItems="center">
+            <brls:Box
+                    wireframe="false"
+                    id="video/osd/sr/box"
+                    hideClickAnimation="true"
+                    marginLeft="8"
+                    marginRight="8"
+                    alignItems="center"
+                    justifyContent="center"
+                    height="60">
+                <brls:Label
+                        id="video/osd/sr"
+                        textColor="#FFFFFF"
+                        fontSize="16"
+                        focusable="true"
+                        focusUp="video/osd/sr"
+                        focusLeft="video/osd/sr"
+                        focusRight="video/osd/interp"
+                        focusDown="video/osd/lock/box"
+                        hideHighlightBackground="true"
+                        highlightCornerRadius="8"
+                        horizontalAlign="center"
+                        text="@i18n/wiliwili/player/setting/enhance/osd_sr"/>
+            </brls:Box>
+            <brls:Box
+                    wireframe="false"
+                    id="video/osd/interp/box"
+                    hideClickAnimation="true"
+                    marginLeft="8"
+                    marginRight="8"
+                    alignItems="center"
+                    justifyContent="center"
+                    height="60">
+                <brls:Label
+                        id="video/osd/interp"
+                        textColor="#FFFFFF"
+                        fontSize="16"
+                        focusable="true"
+                        focusUp="video/osd/interp"
+                        focusLeft="video/osd/sr"
+                        focusRight="video/osd/cast/icon"
+                        focusDown="video/osd/lock/box"
+                        hideHighlightBackground="true"
+                        highlightCornerRadius="8"
+                        horizontalAlign="center"
+                        text="@i18n/wiliwili/player/setting/enhance/osd_interp"/>
+            </brls:Box>
+            <brls:Box
+                    wireframe="false"
+                    id="video/osd/cast"
+                    hideClickAnimation="true"
+                    alignItems="center"
+                    justifyContent="center"
+                    height="60"
+                    width="60">
+                <SVGImage
+                        id="video/osd/cast/icon"
+                        focusable="true"
+                        focusUp="video/osd/cast/icon"
+                        focusLeft="video/osd/interp"
+                        focusRight="video/osd/setting/icon"
+                        focusDown="video/osd/lock/box"
+                        hideHighlightBackground="true"
+                        highlightCornerRadius="30"
+                        height="30"
+                        width="30"
+                        SVG="@res/svg/bpx-svg-sprite-cast.svg"/>
+            </brls:Box>
+            <brls:Box
+                    wireframe="false"
+                    id="video/osd/setting"
+                    hideClickAnimation="true"
+                    alignItems="center"
+                    justifyContent="center"
+                    height="60"
+                    width="60">
+                <SVGImage
+                        id="video/osd/setting/icon"
+                        focusable="true"
+                        focusUp="video/osd/setting/icon"
+                        focusLeft="video/osd/cast/icon"
+                        focusRight="video/osd/setting/icon"
+                        focusDown="video/osd/lock/box"
+                        hideHighlightBackground="true"
+                        highlightCornerRadius="30"
+                        height="30"
+                        width="30"
+                        SVG="@res/svg/bpx-svg-sprite-setting.svg"/>
+            </brls:Box>
         </brls:Box>
         <brls:Box
                 id="video/speed/hint/box"

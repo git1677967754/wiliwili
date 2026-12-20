@@ -259,6 +259,12 @@ void LiveActivity::onContentAvailable()
                              return true;
                          });
 
+    // 准备直播画质增强元信息（等待分区回调前不误命中点播兜底）
+    EnhanceMediaMetadata enhanceMeta;
+    enhanceMeta.isLive = true;
+    MPVCore::instance().prepareEnhanceForMedia("live:" + std::to_string(liveData.roomid), enhanceMeta);
+    this->requestLiveRoomAreaInfo(liveData.roomid);
+
     // 根据房间号重新获取高清播放链接
     this->requestData(liveData.roomid);
 
@@ -860,6 +866,7 @@ LiveActivity::~LiveActivity() {
     if (this->video) {
         this->video->stop();
     }
+    MPVCore::instance().clearEnhanceMedia();
     
     // 重置直播弹幕核心
     LiveDanmakuCore::instance().reset();
@@ -955,6 +962,13 @@ void LiveActivity::onAnchorTitleInfo(const std::string& title) {
             this->anchorTitleLabel->setVisibility(brls::Visibility::GONE);
         }
     }
+}
+
+void LiveActivity::onLiveRoomAreaInfo(int parentAreaId, int areaId) {
+    brls::Logger::debug("LiveActivity: onLiveRoomAreaInfo: parentAreaId={}, areaId={}", parentAreaId, areaId);
+    MPVCore::instance().updateEnhanceMetadata(
+        parentAreaId > 0 ? std::optional<int>(parentAreaId) : std::nullopt,
+        areaId > 0 ? std::optional<int>(areaId) : std::nullopt);
 }
 
 static void append_danmaku_from_json_array(const nlohmann::json& arr, std::vector<LiveDanmakuItem>& dan_list) {
