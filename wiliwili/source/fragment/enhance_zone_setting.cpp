@@ -80,16 +80,21 @@ void EnhanceZoneSetting::rebuildList() {
         for (const auto& cat : ruleManager.getCategories()) {
             auto* cell = new brls::DetailCell();
             cell->setText(cat.label);
+            cell->title->setFontSize(18);
+            cell->title->setSingleLine(true);
+            cell->detail->setFontSize(17);
+            cell->detail->setSingleLine(true);
+            cell->detail->setMaxWidth(200);
             auto it       = zoneMap.find(cat.id);
             bool isCustom = it != zoneMap.end();
             auto current  = isCustom ? it->second : cat.defaultSuperResolution;
             if (isCustom) {
                 cell->setDetailText(fmt::format(fmt::runtime("wiliwili/player/setting/enhance/custom_fmt"_i18n),
-                                                srLabel(current)));
+                                                srCompactLabel(current)));
                 cell->setDetailTextColor(theme["brls/list/listItem_value_color"]);
             } else {
                 cell->setDetailText(fmt::format(fmt::runtime("wiliwili/player/setting/enhance/default_fmt"_i18n),
-                                                srLabel(current)));
+                                                srCompactLabel(current)));
                 cell->setDetailTextColor(theme["brls/text_disabled"]);
             }
 
@@ -132,16 +137,21 @@ void EnhanceZoneSetting::rebuildList() {
         for (const auto& cat : ruleManager.getCategories()) {
             auto* cell = new brls::DetailCell();
             cell->setText(cat.label);
+            cell->title->setFontSize(18);
+            cell->title->setSingleLine(true);
+            cell->detail->setFontSize(17);
+            cell->detail->setSingleLine(true);
+            cell->detail->setMaxWidth(200);
             auto it       = zoneMap.find(cat.id);
             bool isCustom = it != zoneMap.end();
             auto current  = isCustom ? it->second : cat.defaultInterpolation;
             if (isCustom) {
                 cell->setDetailText(fmt::format(fmt::runtime("wiliwili/player/setting/enhance/custom_fmt"_i18n),
-                                                interpLabel(current)));
+                                                interpCompactLabel(current)));
                 cell->setDetailTextColor(theme["brls/list/listItem_value_color"]);
             } else {
                 cell->setDetailText(fmt::format(fmt::runtime("wiliwili/player/setting/enhance/default_fmt"_i18n),
-                                                interpLabel(current)));
+                                                interpCompactLabel(current)));
                 cell->setDetailTextColor(theme["brls/text_disabled"]);
             }
 
@@ -188,13 +198,18 @@ void EnhanceZoneSetting::rebuildList() {
 
     auto* fbCell = new brls::DetailCell();
     fbCell->setText("wiliwili/player/setting/enhance/fallback_item"_i18n);
+    fbCell->title->setFontSize(18);
+    fbCell->title->setSingleLine(true);
+    fbCell->detail->setFontSize(17);
+    fbCell->detail->setSingleLine(true);
+    fbCell->detail->setMaxWidth(200);
     fbCell->setMarginBottom(24);
     if (mode_ == EnhanceZoneMode::SUPER_RESOLUTION) {
         auto fb    = conf.getSuperResolutionFallback();
         bool isDef = fb == SuperResolutionType::DISABLE;
         fbCell->setDetailText(fmt::format(fmt::runtime(isDef ? "wiliwili/player/setting/enhance/default_fmt"_i18n
                                                              : "wiliwili/player/setting/enhance/custom_fmt"_i18n),
-                                          srLabel(fb)));
+                                          srCompactLabel(fb)));
         fbCell->setDetailTextColor(isDef ? theme["brls/text_disabled"] : theme["brls/list/listItem_value_color"]);
         auto allSr = srAllTypes();
         fbCell->registerClickAction([this, allSr](...) {
@@ -226,7 +241,7 @@ void EnhanceZoneSetting::rebuildList() {
         bool isDef = fb == FrameInterpolationType::OVERSAMPLE;
         fbCell->setDetailText(fmt::format(fmt::runtime(isDef ? "wiliwili/player/setting/enhance/default_fmt"_i18n
                                                              : "wiliwili/player/setting/enhance/custom_fmt"_i18n),
-                                          interpLabel(fb)));
+                                          interpCompactLabel(fb)));
         fbCell->setDetailTextColor(isDef ? theme["brls/text_disabled"] : theme["brls/list/listItem_value_color"]);
         auto allInt = interpAllTypes();
         fbCell->registerClickAction([this, allInt](...) {

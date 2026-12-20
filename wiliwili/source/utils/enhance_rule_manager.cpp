@@ -135,6 +135,24 @@ std::string srLabel(SuperResolutionType type) {
     }
 }
 
+std::string srCompactLabel(SuperResolutionType type) {
+    switch (type) {
+        case SuperResolutionType::EFFICIENCY:
+            return "wiliwili/player/setting/enhance/sr_compact_efficiency"_i18n;
+        case SuperResolutionType::QUALITY:
+            return "wiliwili/player/setting/enhance/sr_compact_quality"_i18n;
+        case SuperResolutionType::FSRCNNX:
+            return "FSRCNNX";
+        case SuperResolutionType::CAS:
+            return "CAS";
+        case SuperResolutionType::FSR:
+            return "FSR";
+        case SuperResolutionType::DISABLE:
+        default:
+            return "wiliwili/player/setting/enhance/off"_i18n;
+    }
+}
+
 std::string srShortTag(SuperResolutionType type) {
     switch (type) {
         case SuperResolutionType::EFFICIENCY:
@@ -214,6 +232,22 @@ std::string interpLabel(FrameInterpolationType type) {
             return "wiliwili/player/setting/enhance/interp_catmull_rom"_i18n;
         case FrameInterpolationType::MITCHELL:
             return "wiliwili/player/setting/enhance/interp_mitchell"_i18n;
+        case FrameInterpolationType::DISABLE:
+        default:
+            return "wiliwili/player/setting/enhance/off"_i18n;
+    }
+}
+
+std::string interpCompactLabel(FrameInterpolationType type) {
+    switch (type) {
+        case FrameInterpolationType::OVERSAMPLE:
+            return "oversample";
+        case FrameInterpolationType::LINEAR:
+            return "linear";
+        case FrameInterpolationType::CATMULL_ROM:
+            return "catmull_rom";
+        case FrameInterpolationType::MITCHELL:
+            return "mitchell";
         case FrameInterpolationType::DISABLE:
         default:
             return "wiliwili/player/setting/enhance/off"_i18n;

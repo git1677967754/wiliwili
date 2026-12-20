@@ -11,7 +11,7 @@
             grow="1"/>
 
     <brls:Box
-            width="500"
+            width="540"
             height="100%"
             axis="column"
             backgroundColor="@theme/brls/background">

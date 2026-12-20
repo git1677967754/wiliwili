@@ -776,11 +776,11 @@ void SettingActivity::onContentAvailable() {
         auto fb      = c.getSuperResolutionFallback();
         if (zoneMap.empty()) {
             btnSrZones->setDetailText(fmt::format(fmt::runtime("wiliwili/player/setting/enhance/zones_summary"_i18n),
-                                                  srLabel(fb)));
+                                                  srCompactLabel(fb)));
         } else {
             btnSrZones->setDetailText(
-                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/zones_summary_custom"_i18n), srLabel(fb),
-                            zoneMap.size()));
+                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/zones_summary_custom"_i18n),
+                            srCompactLabel(fb), zoneMap.size()));
         }
     };
 
@@ -790,7 +790,7 @@ void SettingActivity::onContentAvailable() {
         double hz = MPVCore::instance().getDisplayRefreshRate();
         std::string fpsLabel;
         if (fps <= 0) {
-            fpsLabel = fmt::format(fmt::runtime("wiliwili/player/setting/enhance/target_fps_auto_hz"_i18n), hz);
+            fpsLabel = fmt::format(fmt::runtime("wiliwili/player/setting/enhance/target_fps_auto_short"_i18n), hz);
         } else {
             fpsLabel = fmt::format("{} fps", fps);
         }
@@ -800,11 +800,12 @@ void SettingActivity::onContentAvailable() {
         auto fb      = c.getInterpolationFallback();
         if (zoneMap.empty()) {
             btnInterpZones->setDetailText(
-                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/zones_summary"_i18n), interpLabel(fb)));
+                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/zones_summary"_i18n),
+                            interpCompactLabel(fb)));
         } else {
             btnInterpZones->setDetailText(
-                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/zones_summary_custom"_i18n), interpLabel(fb),
-                            zoneMap.size()));
+                fmt::format(fmt::runtime("wiliwili/player/setting/enhance/zones_summary_custom"_i18n),
+                            interpCompactLabel(fb), zoneMap.size()));
         }
     };
 
@@ -816,6 +817,10 @@ void SettingActivity::onContentAvailable() {
     });
 
     btnSrMaxEdge->setText("wiliwili/player/setting/enhance/max_edge_title"_i18n);
+    btnSrMaxEdge->title->setShrink(0);
+    btnSrMaxEdge->title->setSingleLine(true);
+    btnSrMaxEdge->detail->setSingleLine(true);
+    btnSrMaxEdge->detail->setMaxWidth(420);
     btnSrMaxEdge->registerClickAction([refreshSrSummary](...) {
         const std::vector<int> values = {EnhanceRuleManager::MAX_SOURCE_EDGE_SCREEN_ADAPTIVE, 1200, 1600,
                                          EnhanceRuleManager::MAX_SOURCE_EDGE_UNLIMITED};
@@ -851,6 +856,10 @@ void SettingActivity::onContentAvailable() {
     });
 
     btnSrZones->setText("wiliwili/player/setting/enhance/zones_entry"_i18n);
+    btnSrZones->title->setShrink(0);
+    btnSrZones->title->setSingleLine(true);
+    btnSrZones->detail->setSingleLine(true);
+    btnSrZones->detail->setMaxWidth(420);
     btnSrZones->registerClickAction([refreshSrSummary](...) {
         auto* view = new EnhanceZoneSetting(EnhanceZoneMode::SUPER_RESOLUTION, refreshSrSummary);
         brls::Application::pushActivity(new brls::Activity(view));
@@ -865,6 +874,10 @@ void SettingActivity::onContentAvailable() {
     });
 
     btnInterpTargetFps->setText("wiliwili/player/setting/enhance/target_fps_title"_i18n);
+    btnInterpTargetFps->title->setShrink(0);
+    btnInterpTargetFps->title->setSingleLine(true);
+    btnInterpTargetFps->detail->setSingleLine(true);
+    btnInterpTargetFps->detail->setMaxWidth(420);
     btnInterpTargetFps->registerClickAction([refreshInterpSummary](...) {
         const std::vector<int> values    = {0, 60, 90, 120, 144, 165, 240};
         double hz                        = MPVCore::instance().getDisplayRefreshRate();
@@ -898,6 +911,10 @@ void SettingActivity::onContentAvailable() {
     });
 
     btnInterpZones->setText("wiliwili/player/setting/enhance/zones_entry"_i18n);
+    btnInterpZones->title->setShrink(0);
+    btnInterpZones->title->setSingleLine(true);
+    btnInterpZones->detail->setSingleLine(true);
+    btnInterpZones->detail->setMaxWidth(420);
     btnInterpZones->registerClickAction([refreshInterpSummary](...) {
         auto* view = new EnhanceZoneSetting(EnhanceZoneMode::INTERPOLATION, refreshInterpSummary);
         brls::Application::pushActivity(new brls::Activity(view));

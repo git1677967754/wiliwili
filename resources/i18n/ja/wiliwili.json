@@ -450,7 +450,7 @@
         "picker_interp_title": "Frame Interpolation ({})",
         "auto_fmt": "Auto ({})",
         "auto_skipped_fmt": "Auto (high-res skipped, rule: {})",
-        "auto_skipped_short": "Auto · High-res skipped",
+        "auto_skipped_short": "Auto · Skipped",
         "manual_fmt": "Manual · {}",
         "one_time_hint": "Applies to this video only; resets to auto rules on next video",
         "drawer_header_fmt": "Enhancement · This Video ({})",
@@ -485,7 +485,11 @@
         "reloaded_custom": "Reloaded custom rules file",
         "reloaded_builtin": "Reloaded built-in default rules",
         "reset_defaults": "Reset category & fallback defaults",
-        "reset_done": "Reset to default category & fallback settings"
+        "reset_done": "Reset to default category & fallback settings",
+        "sr_compact_efficiency": "A4K Eff",
+        "sr_compact_quality": "A4K Qual",
+        "auto_cell_fmt": "Auto · {}",
+        "target_fps_auto_short": "Auto ({:.0f} Hz)"
       }
     },
     "cast": {

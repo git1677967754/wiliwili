@@ -450,7 +450,7 @@
         "picker_interp_title": "平滑插帧（{}）",
         "auto_fmt": "自动（{}）",
         "auto_skipped_fmt": "自动（高分已跳过，原：{}）",
-        "auto_skipped_short": "自动 · 高分已跳过",
+        "auto_skipped_short": "自动 · 高分跳过",
         "manual_fmt": "手动 · {}",
         "one_time_hint": "仅对当前视频生效，切换新视频后自动恢复规则匹配",
         "drawer_header_fmt": "画质增强 · 本次播放（{}）",
@@ -485,7 +485,11 @@
         "reloaded_custom": "已重新加载自定义规则文件",
         "reloaded_builtin": "已重新加载内置默认规则",
         "reset_defaults": "恢复默认分区与兜底配置",
-        "reset_done": "已恢复默认分区与兜底配置"
+        "reset_done": "已恢复默认分区与兜底配置",
+        "sr_compact_efficiency": "A4K 效率",
+        "sr_compact_quality": "A4K 画质",
+        "auto_cell_fmt": "自动 · {}",
+        "target_fps_auto_short": "自动 ({:.0f} Hz)"
       }
     },
     "cast": {

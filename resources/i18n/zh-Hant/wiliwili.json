@@ -450,7 +450,7 @@
         "picker_interp_title": "平滑補幀（{}）",
         "auto_fmt": "自動（{}）",
         "auto_skipped_fmt": "自動（高分已跳過，原：{}）",
-        "auto_skipped_short": "自動 · 高分已跳過",
+        "auto_skipped_short": "自動 · 高分跳過",
         "manual_fmt": "手動 · {}",
         "one_time_hint": "僅對目前影片生效，切換新影片後自動恢復規則匹配",
         "drawer_header_fmt": "畫質增強 · 本次播放（{}）",
@@ -485,7 +485,11 @@
         "reloaded_custom": "已重新載入自訂規則檔案",
         "reloaded_builtin": "已重新載入內建預設規則",
         "reset_defaults": "恢復預設分區與預設設定",
-        "reset_done": "已恢復預設分區與預設設定"
+        "reset_done": "已恢復預設分區與預設設定",
+        "sr_compact_efficiency": "A4K 效率",
+        "sr_compact_quality": "A4K 畫質",
+        "auto_cell_fmt": "自動 · {}",
+        "target_fps_auto_short": "自動 ({:.0f} Hz)"
       }
     },
     "cast": {

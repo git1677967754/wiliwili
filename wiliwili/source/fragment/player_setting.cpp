@@ -122,12 +122,22 @@ void PlayerSetting::setupVideoEnhancement() {
     return;
 #else
     btnSuperResolution->setText("wiliwili/player/setting/enhance/super_resolution"_i18n);
+    btnSuperResolution->title->setShrink(0);
+    btnSuperResolution->title->setSingleLine(true);
+    btnSuperResolution->detail->setFontSize(18);
+    btnSuperResolution->detail->setSingleLine(true);
+    btnSuperResolution->detail->setMaxWidth(220);
     btnSuperResolution->registerClickAction([this](...) {
         VideoView::showSuperResolutionPicker([this]() { this->refreshEnhanceCells(); });
         return true;
     });
 
     btnInterpolation->setText("wiliwili/player/setting/enhance/interpolation"_i18n);
+    btnInterpolation->title->setShrink(0);
+    btnInterpolation->title->setSingleLine(true);
+    btnInterpolation->detail->setFontSize(18);
+    btnInterpolation->detail->setSingleLine(true);
+    btnInterpolation->detail->setMaxWidth(220);
     btnInterpolation->registerClickAction([this](...) {
         VideoView::showInterpolationPicker([this]() { this->refreshEnhanceCells(); });
         return true;
@@ -161,15 +171,15 @@ void PlayerSetting::refreshEnhanceCells() {
     if (mpv.manualSuperResolution.has_value()) {
         btnSuperResolution->setDetailText(
             fmt::format(fmt::runtime("wiliwili/player/setting/enhance/manual_fmt"_i18n),
-                        srLabel(mpv.effectiveSuperResolution)));
+                        srCompactLabel(mpv.effectiveSuperResolution)));
         btnSuperResolution->setDetailTextColor(theme["brls/list/listItem_value_color"]);
     } else if (mpv.superResolutionSkippedByResolution) {
         btnSuperResolution->setDetailText("wiliwili/player/setting/enhance/auto_skipped_short"_i18n);
         btnSuperResolution->setDetailTextColor(theme["brls/text_disabled"]);
     } else {
         btnSuperResolution->setDetailText(
-            fmt::format(fmt::runtime("wiliwili/player/setting/enhance/auto_fmt"_i18n),
-                        srLabel(mpv.effectiveSuperResolution)));
+            fmt::format(fmt::runtime("wiliwili/player/setting/enhance/auto_cell_fmt"_i18n),
+                        srCompactLabel(mpv.effectiveSuperResolution)));
         btnSuperResolution->setDetailTextColor(mpv.effectiveSuperResolution != SuperResolutionType::DISABLE
                                                    ? theme["brls/list/listItem_value_color"]
                                                    : theme["brls/text_disabled"]);
@@ -178,12 +188,12 @@ void PlayerSetting::refreshEnhanceCells() {
     if (mpv.manualInterpolation.has_value()) {
         btnInterpolation->setDetailText(
             fmt::format(fmt::runtime("wiliwili/player/setting/enhance/manual_fmt"_i18n),
-                        interpLabel(mpv.effectiveInterpolation)));
+                        interpCompactLabel(mpv.effectiveInterpolation)));
         btnInterpolation->setDetailTextColor(theme["brls/list/listItem_value_color"]);
     } else {
         btnInterpolation->setDetailText(
-            fmt::format(fmt::runtime("wiliwili/player/setting/enhance/auto_fmt"_i18n),
-                        interpLabel(mpv.effectiveInterpolation)));
+            fmt::format(fmt::runtime("wiliwili/player/setting/enhance/auto_cell_fmt"_i18n),
+                        interpCompactLabel(mpv.effectiveInterpolation)));
         btnInterpolation->setDetailTextColor(mpv.effectiveInterpolation != FrameInterpolationType::DISABLE
                                                  ? theme["brls/list/listItem_value_color"]
                                                  : theme["brls/text_disabled"]);

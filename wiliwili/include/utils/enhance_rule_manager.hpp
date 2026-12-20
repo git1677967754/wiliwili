@@ -27,6 +27,7 @@ std::vector<SuperResolutionType> srAllTypes();
 std::string srToName(SuperResolutionType type);
 std::optional<SuperResolutionType> srFromName(const std::string& name);
 std::string srLabel(SuperResolutionType type);
+std::string srCompactLabel(SuperResolutionType type);
 std::string srShortTag(SuperResolutionType type);
 
 std::vector<FrameInterpolationType> interpAllTypes();
@@ -34,6 +35,7 @@ std::string interpToName(FrameInterpolationType type);
 std::optional<FrameInterpolationType> interpFromName(const std::string& name);
 std::string interpToTscale(FrameInterpolationType type);
 std::string interpLabel(FrameInterpolationType type);
+std::string interpCompactLabel(FrameInterpolationType type);
 
 struct EnhanceMatchRule {
     std::optional<bool> isLive;
